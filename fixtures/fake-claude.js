@@ -1,0 +1,28 @@
+#!/usr/bin/env node
+// Fake `claude` CLI. Mode: FAKE_CLAUDE_MODE. Logs: FAKE_CLAUDE_DIR/{calls,prompt,pid,count}.
+import { appendFileSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
+import { join } from 'node:path';
+
+const dir = process.env.FAKE_CLAUDE_DIR;
+const mode = process.env.FAKE_CLAUDE_MODE;
+if (dir) { appendFileSync(join(dir, 'calls'), 'x'); writeFileSync(join(dir, 'pid'), String(process.pid)); }
+let prompt = '';
+process.stdin.setEncoding('utf8');
+for await (const c of process.stdin) prompt += c;
+if (dir) {
+  writeFileSync(join(dir, 'prompt'), prompt);
+  writeFileSync(join(dir, 'args'), JSON.stringify(process.argv.slice(2)));
+}
+const good = { basics: { name: 'Ada' }, work: [{ name: 'X', highlights: ['did a thing'] }] };
+const env = (result) => JSON.stringify({ type: 'result', is_error: false, result });
+const calls = dir ? readFileSync(join(dir, 'calls'), 'utf8').length : 1;
+
+if (mode === 'ok') console.log(env(JSON.stringify(good)));
+else if (mode === 'structured') console.log(JSON.stringify({ type: 'result', is_error: false, result: '', structured_output: good }));
+else if (mode === 'fenced') console.log(env('```json\n' + JSON.stringify(good) + '\n```'));
+else if (mode === 'bad-then-ok') console.log(env(calls === 1 ? 'not json at all' : JSON.stringify(good)));
+else if (mode === 'bad-twice') console.log(env('not json at all'));
+else if (mode === 'invalid-shape') console.log(env(JSON.stringify({ basics: { name: 5 } })));
+else if (mode === 'exit1') { console.error('boom: auth failed'); process.exit(1); }
+else if (mode === 'huge') { const chunk = 'a'.repeat(65536); for (;;) if (!process.stdout.write(chunk)) await new Promise((r) => process.stdout.once('drain', r)); }
+else if (mode === 'hang') setInterval(() => {}, 1000);

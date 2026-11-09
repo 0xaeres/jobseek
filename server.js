@@ -2,6 +2,7 @@ import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
 import { read, write, HttpError } from './lib/store.js';
 import { render } from './lib/render.js';
+import { importText } from './lib/import.js';
 
 const MAX_BODY = 1_000_000;
 
@@ -34,6 +35,7 @@ const server = createServer(async (req, res) => {
       write(await body(req));
       return json(res, 200, { ok: true });
     }
+    if (pathname === '/api/import-text' && req.method === 'POST') return json(res, 200, { resume: await importText((await body(req))?.text) });
     if (pathname === '/preview' && req.method === 'GET') return send(res, 200, 'text/html; charset=utf-8', render(read()));
     if (pathname === '/' && req.method === 'GET')
       return send(res, 200, 'text/html; charset=utf-8', readFileSync(new URL('./public/index.html', import.meta.url)));
