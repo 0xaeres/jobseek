@@ -1,7 +1,8 @@
 import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
-import { read, write, HttpError } from './lib/store.js';
+import { read, write, importResume, HttpError } from './lib/store.js';
 import { render } from './lib/render.js';
+import { toPdf } from './lib/pdf.js';
 
 const MAX_BODY = 1_000_000;
 
@@ -32,6 +33,21 @@ const server = createServer(async (req, res) => {
     if (pathname === '/api/resume' && req.method === 'GET') return json(res, 200, read());
     if (pathname === '/api/resume' && req.method === 'PUT') {
       write(await body(req));
+      return json(res, 200, { ok: true });
+    }
+    if (pathname === '/api/export.pdf' && req.method === 'GET') {
+      const r = read();
+      const slug = String(r.basics?.name ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+      const pdf = await toPdf(render(r));
+      res.setHeader('content-disposition', `attachment; filename="${slug || 'resume'}.pdf"`);
+      return send(res, 200, 'application/pdf', pdf);
+    }
+    if (pathname === '/api/export.json' && req.method === 'GET') {
+      res.setHeader('content-disposition', 'attachment; filename="resume.json"');
+      return send(res, 200, 'application/json', JSON.stringify(read(), null, 2));
+    }
+    if (pathname === '/api/import-json' && req.method === 'POST') {
+      importResume(await body(req));
       return json(res, 200, { ok: true });
     }
     if (pathname === '/preview' && req.method === 'GET') return send(res, 200, 'text/html; charset=utf-8', render(read()));
