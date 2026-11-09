@@ -24,6 +24,8 @@ async function body(req) {
   catch { throw new HttpError(400, 'Body is not valid JSON'); }
 }
 
+const STATIC = { '/app.js': 'text/javascript; charset=utf-8', '/style.css': 'text/css; charset=utf-8' };
+
 const LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i;
 
 const server = createServer(async (req, res) => {
@@ -55,6 +57,8 @@ const server = createServer(async (req, res) => {
     if (pathname === '/preview' && req.method === 'GET') return send(res, 200, 'text/html; charset=utf-8', render(read()));
     if (pathname === '/' && req.method === 'GET')
       return send(res, 200, 'text/html; charset=utf-8', readFileSync(new URL('./public/index.html', import.meta.url)));
+    if (Object.hasOwn(STATIC, pathname) && req.method === 'GET')
+      return send(res, 200, STATIC[pathname], readFileSync(new URL(`./public${pathname}`, import.meta.url)));
     json(res, 404, { error: 'Not found' });
   } catch (e) {
     const known = e instanceof HttpError;

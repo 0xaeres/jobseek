@@ -2,11 +2,31 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>jobseek</title>
-<style>body{font-family:system-ui,sans-serif;margin:1rem}iframe{width:100%;height:85vh;border:1px solid #ccc}</style>
+<link rel="stylesheet" href="/style.css">
 </head>
 <body>
-<h1>jobseek</h1>
-<iframe src="/preview" title="Resume preview"></iframe>
+<header class="toolbar">
+  <h1>jobseek</h1>
+  <a class="btn" href="/api/export.pdf" download>Download PDF</a>
+  <a class="btn" href="/api/export.json" download>Download JSON</a>
+  <button type="button" id="upload-btn">Upload JSON</button>
+  <input type="file" id="upload" accept=".json,application/json" hidden>
+  <button type="button" id="import-btn">Import from text</button>
+  <span id="status" role="status"></span>
+</header>
+<main>
+  <div id="form"></div>
+  <iframe id="preview" src="/preview" title="Resume preview"></iframe>
+</main>
+<dialog id="import-dlg">
+  <form id="import-form">
+    <label>Paste your existing resume<textarea id="import-text" rows="14" required></textarea></label>
+    <p id="import-err" role="alert"></p>
+    <div class="row"><button type="submit" id="import-go">Import</button><button type="button" id="import-cancel">Cancel</button></div>
+  </form>
+</dialog>
+<script src="/app.js"></script>
 </body>
 </html>
