@@ -1,0 +1,30 @@
+{
+  "basics": {
+    "name": "Avery Quill",
+    "label": "Software Engineer",
+    "email": "avery@example.com",
+    "phone": "555-0100",
+    "url": "https://avery.example.com",
+    "summary": "Backend engineer who ships reliable services.",
+    "location": { "city": "Springfield", "region": "IL", "countryCode": "US" },
+    "profiles": [{ "network": "GitHub", "username": "averyq", "url": "https://github.com/averyq" }]
+  },
+  "work": [
+    {
+      "name": "Acme Widgets", "position": "Senior Engineer", "location": "Remote",
+      "startDate": "Aug 2021", "endDate": "Present",
+      "highlights": ["Cut deploy time from 40 to 12 minutes", "Mentored four junior engineers"]
+    }
+  ],
+  "projects": [
+    {
+      "name": "Tinyqueue", "description": "A small job queue.", "url": "https://example.com/tq",
+      "keywords": ["Node.js", "SQLite"], "highlights": ["Handles 10k jobs per second"]
+    }
+  ],
+  "education": [
+    { "institution": "Springfield University", "area": "Computer Science", "studyType": "BSc", "startDate": "2013", "endDate": "2017", "score": "3.8" }
+  ],
+  "awards": [{ "title": "Hackathon Winner", "date": "2020", "awarder": "DevCon", "summary": "First place" }],
+  "skills": [{ "name": "Languages", "keywords": ["JavaScript", "Go", "SQL"] }]
+}
