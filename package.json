@@ -5,5 +5,8 @@
   "scripts": {
     "start": "node server.js",
     "test": "node --test"
+  },
+  "dependencies": {
+    "playwright": "^1.65.0"
   }
 }
