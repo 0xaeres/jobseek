@@ -1,0 +1,12 @@
+node_modules/
+data/
+.env
+.DS_Store
+.loop/
+# unrelated material in this folder, not part of jobseek
+.agents/
+career-data/
+career-ops/
+output/
+tmp/
+skills-lock.json
