@@ -403,3 +403,24 @@ test('A provider usage limit is named with its reset time',()=>withFake('limit',
   await assert.rejects(askBuilder('claude','hello',{type:'object'}),error=>error.status === 429 &&
     /usage limit/.test(error.message) && /Dec 23rd, 2026 12:27 AM/.test(error.message) && !/example\.com/.test(error.message));
 }));
+
+test('Company facts beside an interest use the posting, claims beside an interest do not',()=>{
+  const options = {title:'Engineer',company:'Maple',posting:'Our platform handles 100 billion records a month on Kubernetes.',
+    resume:{basics:{name:'Sam Green'},projects:[{name:'Beacon',highlights:['Built a search service in Go.']}]}};
+  const warned = text=>reviewDraft(text,options).some(c=>c.warning);
+  for (const text of ['A platform handling more than 100 billion records a month is where I want to work.','What draws me is running Kubernetes for 100 billion records.'])
+    assert.ok(!warned(text),text);
+  for (const text of ['With 100 billion records behind me, I want to work at Maple.','I ran Kubernetes for 100 billion records and I want to do it again.',
+    'My Kubernetes platform handled 100 billion records, and I want more.','I want to work at Maple because I served 100 billion records.','A platform handling 200 billion records is where I want to work.'])
+    assert.ok(warned(text),text);
+});
+
+test('Impersonal company sentences use the posting, impersonal claims do not',()=>{
+  const options = {title:'Engineer',company:'Maple',posting:'ML teams use thousands of GPUs. The platform is doubling every 6 months. You own the SLA.',
+    resume:{basics:{name:'Sam Green'},projects:[{name:'Beacon',highlights:['Built a search service in Go.']}]}};
+  const warned = text=>reviewDraft(text,options).some(c=>c.warning);
+  for (const text of ['Its central problem is letting ML teams use thousands of GPUs.','That matters on a platform doubling every six months.','I would like to help with the SLAs at Maple.'])
+    assert.ok(!warned(text),text);
+  for (const text of ['Ran thousands of GPUs for ML teams.','Beacon runs on thousands of GPUs.','With thousands of GPUs behind me, scale is familiar.','My platform was doubling every six months.','Managed thousands of GPUs.'])
+    assert.ok(warned(text),text);
+});
