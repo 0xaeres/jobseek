@@ -1,10 +1,18 @@
+import { gmailConnection } from './lib/gmail.js';
+import { delivery, gmailCompose, writeOutreach } from './lib/outreach.js';
+import { build } from './lib/builder.js';
+import { discover } from './lib/jobs.js';
+import { renderLetter } from './lib/render.js';
 import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
-import { read, write, importResume, HttpError } from './lib/store.js';
+import { read, write, validate, importResume, HttpError } from './lib/store.js';
 import { render } from './lib/render.js';
 import { importText } from './lib/import.js';
 import { toPdf } from './lib/pdf.js';
+import * as variants from './lib/variants.js';
 
+const gmail = gmailConnection();
+const mail = delivery(gmail);
 const MAX_BODY = 1_000_000;
 
 const send = (res, status, type, body) => {
@@ -24,37 +32,127 @@ async function body(req) {
   catch { throw new HttpError(400, 'Body is not valid JSON'); }
 }
 
-const STATIC = { '/app.js': 'text/javascript; charset=utf-8', '/style.css': 'text/css; charset=utf-8' };
+async function pdfResponse(res, r) {
+  const slug = String(r.basics?.name ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  const pdf = await toPdf(render(r));
+  res.setHeader('content-disposition', `attachment; filename="${slug || 'resume'}.pdf"`);
+  return send(res, 200, 'application/pdf', pdf);
+}
+
+const READERS = {
+  '/pdf.mjs': 'pdfjs-dist/build/pdf.min.mjs',
+  '/pdf.worker.mjs': 'pdfjs-dist/build/pdf.worker.min.mjs',
+  '/fflate.js': 'fflate/esm/browser.js'
+};
+const STATIC = { '/gmail.js': 'text/javascript; charset=utf-8', '/cv.js': 'text/javascript; charset=utf-8', '/studio.js': 'text/javascript; charset=utf-8', '/theme.css': 'text/css; charset=utf-8', '/portal.js': 'text/javascript; charset=utf-8', '/app.js': 'text/javascript; charset=utf-8', '/style.css': 'text/css; charset=utf-8' };
 
 const LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i;
 
 const server = createServer(async (req, res) => {
   try {
     if (!LOCAL.test(req.headers.host ?? "")) throw new HttpError(403, "Forbidden host");
+    if (req.headers.origin && req.headers.origin !== 'http://' + req.headers.host) throw new HttpError(403, 'Forbidden origin');
+    res.setHeader('Cache-Control', 'no-store');
     let pathname;
     try { pathname = new URL(req.url, "http://x").pathname; } catch { throw new HttpError(400, "Malformed URL"); }
+    res.setHeader('Referrer-Policy', 'no-referrer');
+    res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+    if (pathname === '/oauth/google' && req.method === 'GET') {
+      try {
+        await gmail.callback(new URL(req.url, 'http://localhost').searchParams);
+        return send(res, 200, 'text/plain; charset=utf-8', 'Gmail connected. Close this tab and return to Jobseek.');
+      } catch (error) {
+        return send(res, 400, 'text/plain; charset=utf-8', error instanceof HttpError ? error.message : 'Could not connect Gmail.');
+      }
+    }
+    if (pathname === '/api/gmail' && req.method === 'GET') return json(res, 200, gmail.status());
+    if (pathname.startsWith('/api/gmail/') && req.method === 'POST') {
+      if (req.headers.origin !== 'http://' + req.headers.host || req.headers['content-type'] !== 'application/json')
+        throw new HttpError(403, 'Open Jobseek locally to manage Gmail.');
+      const input = await body(req);
+      if (pathname === '/api/gmail/connect') return json(res, 200, await gmail.connect(input?.installed, server.address().port));
+      if (pathname === '/api/gmail/disconnect') return json(res, 200, await gmail.disconnect());
+      if (pathname === '/api/gmail/send') return json(res, 200, await mail.send(input?.id));
+      if (!input || typeof input.slug !== 'string') throw new HttpError(400, 'Open a saved application.');
+      if (pathname === '/api/gmail/compose') {
+        const {meta} = variants.get(input.slug);
+        if (meta.recipient !== input.recipient || meta.outreach !== input.outreach)
+          throw new HttpError(409, 'Saved draft changed. Reload and review the email.');
+        return json(res, 200, gmailCompose(meta));
+      }
+      if (pathname === '/api/gmail/preview') return json(res, 200, await mail.preview(input.slug));
+      if (pathname === '/api/gmail/draft') return json(res, 200, await writeOutreach(variants.get(input.slug), input.provider));
+    }
+    if (req.method === 'GET' && Object.hasOwn(READERS, pathname))
+      return send(res, 200, 'text/javascript', readFileSync(new URL('./node_modules/' + READERS[pathname], import.meta.url)));
+    if (pathname === '/api/import-preview' && req.method === 'POST')
+      return send(res, 200, 'text/html; charset=utf-8', render(validate(await body(req))));
+    if (pathname === '/api/build' && req.method === 'POST') return json(res, 200, await build(await body(req)));
+    if (pathname === '/api/jobs' && req.method === 'POST') return json(res, 200, await discover((await body(req)) ?? {}));
+    const doc = /^\/api\/variants\/([a-z0-9-]+)\/(documents|letter\.pdf|letter)$/.exec(pathname);
+    if (doc && doc[2] === 'documents' && req.method === 'PUT') {
+      const data = await body(req);
+      variants.put(doc[1], data?.resume, data);
+      return json(res, 200, { ok: true });
+    }
+    if (doc && doc[2] !== 'documents' && req.method === 'GET') {
+      const { resume, meta } = variants.get(doc[1]);
+      const html = renderLetter(resume, meta.letter);
+      if (doc[2] === 'letter') return send(res, 200, 'text/html; charset=utf-8', html);
+      res.setHeader('content-disposition', `attachment; filename="${doc[1]}-letter.pdf"`);
+      return send(res, 200, 'application/pdf', await toPdf(html));
+    }
+    if (pathname === '/api/profile' && req.method === 'POST') {
+      const { name, label = '', email = '', city = '' } = await body(req) ?? {};
+      if (![name,label,email,city].every(v => typeof v === 'string') || !name.trim())
+        throw new HttpError(400, 'Enter your full name.');
+      const resume = read();
+      if (resume.basics?.name?.trim()) throw new HttpError(409, 'Profile already exists. Reload to open it.');
+      const basics = resume.basics ??= {};
+      Object.assign(basics, { name: name.trim(), label, email, location: { ...basics.location, city } });
+      write(resume);
+      return json(res, 201, resume);
+    }
     if (pathname === '/api/resume' && req.method === 'GET') return json(res, 200, read());
     if (pathname === '/api/resume' && req.method === 'PUT') {
       write(await body(req));
       return json(res, 200, { ok: true });
     }
-    if (pathname === '/api/import-text' && req.method === 'POST') return json(res, 200, { resume: await importText((await body(req))?.text) });
-    if (pathname === '/api/export.pdf' && req.method === 'GET') {
-      const r = read();
-      const slug = String(r.basics?.name ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-      const pdf = await toPdf(render(r));
-      res.setHeader('content-disposition', `attachment; filename="${slug || 'resume'}.pdf"`);
-      return send(res, 200, 'application/pdf', pdf);
+    if (pathname === '/api/import-text' && req.method === 'POST') {
+      const input = await body(req);
+      return json(res, 200, { resume: await importText(input?.text, input?.provider) });
     }
+    if (pathname === '/api/export.pdf' && req.method === 'GET') return await pdfResponse(res, read());
     if (pathname === '/api/export.json' && req.method === 'GET') {
       res.setHeader('content-disposition', 'attachment; filename="resume.json"');
       return send(res, 200, 'application/json', JSON.stringify(read(), null, 2));
     }
     if (pathname === '/api/import-json' && req.method === 'POST') {
-      importResume(await body(req));
+      const incoming = await body(req);
+      if (req.headers['if-none-match'] === '*' && read().basics?.name?.trim())
+        throw new HttpError(412, 'A profile was created in another tab. Reload before importing.');
+      importResume(incoming);
       return json(res, 200, { ok: true });
     }
-    if (pathname === '/preview' && req.method === 'GET') return send(res, 200, 'text/html; charset=utf-8', render(read()));
+    if (pathname === '/api/variants' && req.method === 'GET') return json(res, 200, variants.list());
+    if (pathname === '/api/variants' && req.method === 'POST') return json(res, 200, { slug: variants.create(await body(req)) });
+    const vm = /^\/api\/variants\/([^/]*?)(\/export\.(pdf|json))?$/.exec(pathname);
+    if (vm) {
+      const [, slug, , ext] = vm;
+      if (!ext && req.method === 'GET') return json(res, 200, variants.get(slug));
+      if (!ext && req.method === 'PUT') { variants.put(slug, await body(req)); return json(res, 200, { ok: true }); }
+      if (!ext && req.method === 'DELETE') { variants.remove(slug); return json(res, 200, { ok: true }); }
+      if (ext === 'pdf' && req.method === 'GET') return await pdfResponse(res, variants.get(slug).resume);
+      if (ext === 'json' && req.method === 'GET') {
+        const r = variants.get(slug).resume;
+        res.setHeader('content-disposition', 'attachment; filename="resume.json"');
+        return send(res, 200, 'application/json', JSON.stringify(r, null, 2));
+      }
+    }
+    if (pathname === '/preview' && req.method === 'GET') {
+      const v = new URL(req.url, 'http://x').searchParams.get('variant');
+      return send(res, 200, 'text/html; charset=utf-8', render(v === null ? read() : variants.get(v).resume));
+    }
     if (pathname === '/' && req.method === 'GET')
       return send(res, 200, 'text/html; charset=utf-8', readFileSync(new URL('./public/index.html', import.meta.url)));
     if (Object.hasOwn(STATIC, pathname) && req.method === 'GET')

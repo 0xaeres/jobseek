@@ -1,11 +1,17 @@
 const $ = (s) => document.querySelector(s);
 const el = (tag, { dataset, ...props } = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); Object.assign(e.dataset, dataset); e.append(...kids); return e; };
 const formEl = $('#form'), statusEl = $('#status'), preview = $('#preview');
+const slug = new URLSearchParams(location.search).get('resume') || '';
+const endpoint = slug ? '/api/variants/' + encodeURIComponent(slug) : '/api/resume';
+let meta = {}, view = 'resume';
 const CONFIRM = 'Replace your base resume?';
 let resume = {}, loaded = false, unsaved = false, timer, version = 0, chain = Promise.resolve();
 
 const setStatus = (text, bad) => { statusEl.textContent = text; statusEl.className = bad ? 'bad' : ''; };
-const refreshPreview = () => preview.contentWindow.location.reload();
+function refreshPreview() {
+  preview.src = view === 'letter' ? endpoint + '/letter' : '/preview' + (slug ? '?variant=' + encodeURIComponent(slug) : '');
+  $('#empty').hidden = view !== 'resume' || !!(Object.values(resume.basics ?? {}).some(v => typeof v === 'string' ? v : Object.keys(v ?? {}).length) || ['work','projects','education','awards','skills'].some(k => resume[k]?.length));
+}
 const clean = (k, v) => (Array.isArray(v) && v.every((s) => typeof s === 'string') ? v.filter(Boolean) : v);
 const msg = async (r) => (await r.json().catch(() => ({}))).error || `HTTP ${r.status}`;
 
@@ -18,8 +24,8 @@ function schedule(ms = 300) {
   clearTimeout(timer);
   timer = setTimeout(save, ms);
 }
-const payload = () => { resume.basics ??= {}; resume.basics.name ??= ''; return JSON.stringify(resume, clean); };
-const put = (opts) => fetch('/api/resume', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: payload(), ...opts });
+const payload = () => { resume.basics ??= {}; resume.basics.name ??= ''; return JSON.stringify(slug ? { resume, letter: meta.letter, outreach: meta.outreach, recipient: meta.recipient, founder: meta.founder, angle: meta.angle, jobUrl: meta.jobUrl } : resume, clean); };
+const put = (opts) => fetch(slug ? endpoint + '/documents' : endpoint, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: payload(), ...opts });
 function save() {
   chain = chain.then(async () => {
     const v = version;
@@ -58,6 +64,12 @@ function field(obj, key, label, type) {
     const v = input.value;
     if (v.trim() === '') delete obj[key];
     else obj[key] = type === 'list' ? v.split(',').map((s) => s.trim()).filter(Boolean) : v;
+    if (obj === resume.basics || obj === resume.basics.location) {
+      const b = resume.basics;
+      $('.identity h3').textContent = b.name || 'Personal details';
+      $('.identity p').textContent = b.label || '';
+      $('.identity small').textContent = [b.email, b.phone, b.location.city].filter(Boolean).join(' · ');
+    }
     schedule();
   };
   return el('label', {}, el('span', { textContent: label }), input);
@@ -96,7 +108,7 @@ function entries(parent, key, singular, fields, withBullets) {
   el('button', { type: 'button', textContent: `Add ${w}`, dataset: { add: key }, onclick: () => { (parent[key] ??= []).push({}); changed(`[data-id="${key}${arr.length - 1}"] input, [data-id="${key}${arr.length - 1}"] textarea`); } })];
 }
 
-const section = (title, ...kids) => el('section', {}, el('h2', { textContent: title }), ...kids);
+const section = (title, ...kids) => [title, kids];
 const DATES = [['startDate', 'Start'], ['endDate', 'End']];
 
 // Imported data may be malformed: coerce shapes so the form never throws.
@@ -114,34 +126,61 @@ function normalize() {
   }
 }
 
-function render() {
+function render(initial = false) {
   normalize();
   const b = resume.basics, loc = b.location;
-  formEl.replaceChildren(
+  const setup = initial && !slug && !String(b.name ?? "").trim();
+  document.body.classList.toggle('onboarding', setup);
+  $('#setup').hidden = !setup;
+  if (setup) {
+    studio.setup(b, async details => {
+      const { r, data } = await post('/api/profile', JSON.stringify(details));
+      if (!r.ok) throw new Error(data.error || 'Could not save profile.');
+      resume = data;
+      render();
+      refreshPreview();
+      setStatus('Saved');
+      $('#form textarea').focus();
+    });
+    return;
+  }
+  studio.edit(Object.fromEntries([
     section('Basics', field(b, 'name', 'Name'), field(b, 'label', 'Title'), field(b, 'email', 'Email'), field(b, 'phone', 'Phone'), field(b, 'url', 'Website'),
       field(loc, 'city', 'City'), field(loc, 'region', 'Region'), ...entries(b, 'profiles', 'Profile', [['network', 'Network'], ['username', 'Username'], ['url', 'URL']])),
     section('Summary', field(b, 'summary', 'Professional summary', 'area')),
-    section('Work', ...entries(resume, 'work', 'Work', [['name', 'Company'], ['position', 'Position'], ['location', 'Location'], ...DATES], true)),
+    section('Work', ...entries(resume, 'work', 'Work', [['name', 'Company'], ['position', 'Position'], ['location', 'Location'], ...DATES, ['summary', 'Role summary', 'area']], true)),
     section('Projects', ...entries(resume, 'projects', 'Project', [['name', 'Name'], ['description', 'Description', 'area'], ['url', 'URL'], ...DATES, ['keywords', 'Keywords', 'list']], true)),
     section('Education', ...entries(resume, 'education', 'Education', [['institution', 'Institution'], ['studyType', 'Degree'], ['area', 'Field of study'], ...DATES, ['score', 'Score']])),
     section('Awards', ...entries(resume, 'awards', 'Award', [['title', 'Title'], ['awarder', 'Awarder'], ['date', 'Date'], ['summary', 'Summary', 'area']])),
-    section('Skills', ...entries(resume, 'skills', 'Skill', [['name', 'Name'], ['keywords', 'Keywords', 'list']])));
+    section('Skills', ...entries(resume, 'skills', 'Skill', [['name', 'Name'], ['keywords', 'Keywords', 'list']]))]), b);
 }
 
 async function load() {
   clearTimeout(timer);
   try {
-    const r = await fetch('/api/resume');
+    const r = await fetch(endpoint);
     if (!r.ok) throw new Error(await msg(r));
-    resume = await r.json();
+    const data = await r.json();
+    resume = slug ? data.resume : data;
+    if (slug) {
+      meta = data.meta;
+      $('#source').hidden = !meta.jobText;
+      $('#description').textContent = meta.jobText;
+      $('#original').hidden = !/^https?:\/\//i.test(meta.jobUrl);
+      if (!$('#original').hidden) $('#original').href = meta.jobUrl;
+    }
+
+    $('#heading').textContent = slug ? [meta.company, meta.title].filter(Boolean).join(' · ') : 'Master resume';
   } catch (e) {
+    document.body.classList.remove("loading");
     loaded = false;
     formEl.replaceChildren(el('p', { className: 'bad', textContent: 'Could not load your resume, so editing is off to protect it. Reload to retry.' }));
     return setStatus(`Load failed: ${e.message}`, true);
   }
+  document.body.classList.remove("loading");
   loaded = true;
   unsaved = false;
-  render();
+  render(true);
   setStatus('');
   refreshPreview();
 }
@@ -155,7 +194,7 @@ $('#upload-btn').onclick = () => $('#upload').click();
 $('#upload').onchange = async (e) => {
   const file = e.target.files[0];
   e.target.value = '';
-  if (!file || !confirm(CONFIRM)) return;
+  if (slug || !file || !confirm(CONFIRM)) return;
   clearTimeout(timer);
   await chain;
   clearTimeout(timer);
@@ -174,10 +213,11 @@ $('#import-btn').onclick = () => { importErr.textContent = ''; dlg.showModal(); 
 $('#import-cancel').onclick = () => dlg.close();
 $('#import-form').onsubmit = async (e) => {
   e.preventDefault();
+  if (slug) return;
   importGo.disabled = true;
   importErr.textContent = '';
   try {
-    const { r, data } = await post('/api/import-text', JSON.stringify({ text: $('#import-text').value }));
+    const { r, data } = await post('/api/import-text', JSON.stringify({ text: $('#import-text').value, provider: $('#import-provider').value === 'codex' ? 'codex' : undefined }));
     if (!r.ok) throw new Error(data.error || `HTTP ${r.status}`);
     if (!data.resume || typeof data.resume !== 'object' || Array.isArray(data.resume)) throw new Error('Unexpected response');
     if (!confirm(CONFIRM)) return;
@@ -190,7 +230,7 @@ $('#import-form').onsubmit = async (e) => {
   finally { importGo.disabled = false; }
 };
 
-for (const a of document.querySelectorAll('.toolbar a')) a.addEventListener('click', async (e) => {
+for (const a of document.querySelectorAll('.actions a')) a.addEventListener('click', async (e) => {
   if (!unsaved || a.dataset.go) return;
   e.preventDefault();
   clearTimeout(timer);

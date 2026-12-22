@@ -29,11 +29,22 @@ const seed = (r) => api('/api/resume', { method: 'PUT', headers: { 'content-type
 const saved = async () => (await api('/api/resume')).json();
 
 
+async function expandSections() {
+  await page.getByRole('button', { name: 'Edit personal details' }).click();
+  for (const title of ['Technical skills', 'Professional experience', 'Projects', 'Education', 'Awards'])
+    await page.getByRole('button', { name: title, exact: true }).click();
+}
+
 async function open(resume) {
   await seed(resume);
   page = await browser.newPage();
   await page.goto(base + '/');
-  await page.getByRole('group', { name: 'Work 1' }).or(page.getByLabel('Name', { exact: true })).first().waitFor();
+  if (!resume.basics?.name) {
+    await page.getByText('Start from scratch').click();
+    await page.fill('#setup-name','Example');
+    await page.click('#setup button[type=submit]');
+  }
+  await expandSections();
   return page;
 }
 const frame = () => page.frameLocator('#preview');
@@ -58,6 +69,7 @@ test('typed bullet shows in preview within 1s and persists after reload', async 
   assert.ok(Date.now() - t0 < 1000);
   await status().getByText('Saved').waitFor();
   await page.reload();
+  await expandSections();
   assert.equal(await group('Work 1').getByLabel('Bullet 3', { exact: true }).inputValue(), 'Shipped the editor');
   assert.ok((await saved()).work[0].highlights.includes('Shipped the editor'));
 });
@@ -105,7 +117,7 @@ test('basics, profiles and summary are editable', async () => {
   await open({});
   await page.getByLabel('Name', { exact: true }).first().fill('Zed Zeta');
   await page.getByLabel('City').fill('Oslo');
-  await page.getByLabel('Professional summary').fill('Hello summary');
+  await page.getByRole('textbox', {name:'Professional summary'}).fill('Hello summary');
   await page.getByRole('button', { name: 'Add profile' }).click();
   await group('Profile 1').getByLabel('URL').fill('https://example.com/zed');
   await frame().getByText('Hello summary').waitFor({ timeout: 2000 });
@@ -119,7 +131,7 @@ test('HTML typed into fields is escaped in the preview', async () => {
   await open(fixture);
   const evil = '<img src=x onerror="window.top.__x=1"><script>window.top.__x=1</script>';
   await group('Work 1').getByLabel('Company').fill(evil);
-  await page.getByLabel('Professional summary').fill(evil);
+  await page.getByRole('textbox', {name:'Professional summary'}).fill(evil);
   await frame().locator('.job-company').getByText(evil, { exact: true }).waitFor({ timeout: 2000 });
   assert.equal(await frame().locator('img').count(), 0);
   assert.equal(await page.evaluate(() => window.__x), undefined);
@@ -186,6 +198,7 @@ test('Import from text: result goes to form after confirm and autosaves; errors 
   let reply = { status: 200, json: { resume: { basics: { name: 'Pasted Person' }, work: [{ name: 'Initech', highlights: ['Did TPS reports'] }] } } };
   await page.route('**/api/import-text', (r) => { bodies.push(r.request().postDataJSON()); return r.fulfill(reply); });
   const msgs = [];
+  await page.getByText('Other imports').click();
   await page.getByRole('button', { name: 'Import from text' }).click();
   await page.getByLabel('Paste your existing resume').fill('Pasted Person, Initech');
   reply = { status: 422, json: { error: 'Could not parse' } };
@@ -229,6 +242,7 @@ test('edit made inside the debounce window survives an immediate reload; unsaved
   await group('Work 1').getByLabel('Position').fill('Flushed on pagehide');
   assert.equal(await unloadWarns(), true);
   await page.reload();
+  await expandSections();
   await until(async () => (await saved()).work[0].position, 'Flushed on pagehide');
 
   await page.route('**/api/resume', (r) => (r.request().method() === 'PUT' ? r.fulfill({ status: 500, json: { error: 'x' } }) : r.continue()));
@@ -285,6 +299,7 @@ test('Import from text after a failed initial load makes the form editable and s
   await page.route('**/api/import-text', (r) => r.fulfill({ json: { resume: { basics: { name: 'After Fail' } } } }));
   await page.goto(base + '/');
   await status().getByText('Load failed').waitFor();
+  await page.getByText('Other imports').click();
   await page.getByRole('button', { name: 'Import from text' }).click();
   await page.getByLabel('Paste your existing resume').fill('x');
   page.once('dialog', (d) => d.accept());
@@ -296,6 +311,7 @@ test('Import from text after a failed initial load makes the form editable and s
 test('imported resume with non-array keywords/highlights still renders', async () => {
   await open(fixture);
   await page.route('**/api/import-text', (r) => r.fulfill({ json: { resume: { basics: { name: 'Odd', profiles: 'nope' }, work: [{ name: 'W', highlights: 'one bullet' }, 'junk'], skills: [{ name: 'S', keywords: 'Go' }], projects: [{ keywords: 5 }], education: null } } }));
+  await page.getByText('Other imports').click();
   await page.getByRole('button', { name: 'Import from text' }).click();
   await page.getByLabel('Paste your existing resume').fill('x');
   page.once('dialog', (d) => d.accept());
@@ -313,4 +329,166 @@ test('Download link flushes pending edits before the download starts', async () 
   await page.getByRole('link', { name: 'Download JSON' }).click();
   await dl;
   assert.equal((await saved()).work[0].position, 'On screen');
+});
+
+test('first launch preserves partial data, creates one profile and remembers dark mode', async () => {
+  await seed({ basics: { name: '', profiles: [] }, work: fixture.work, meta: { template: 'modern' } });
+  page = await browser.newPage({ colorScheme: 'light' });
+  await page.goto(base);
+  await page.getByText('Create your profile').waitFor();
+  assert.equal(await page.locator('main').isVisible(), false);
+  await page.getByRole('button', {name:'Switch to dark mode'}).click();
+  await page.getByText('Start from scratch').click();
+  await page.fill('#setup-name', 'Ada Doe');
+  await page.fill('#setup-city', 'Delhi');
+  await page.fill('#setup-label', 'Engineer');
+  await page.getByRole('button', {name:'Create profile'}).click();
+  await page.locator('#form .identity').waitFor();
+  assert.deepEqual((await saved()).work, fixture.work);
+  assert.equal((await saved()).basics.location.city, 'Delhi');
+  const stale = await api('/api/profile',{method:'POST',body:JSON.stringify({name:'Stale'})});
+  assert.equal(stale.status,409);
+  await page.reload();
+  await page.locator('#form .identity').getByText('Ada Doe').waitFor();
+  assert.equal(await page.locator('#setup').isVisible(),false);
+  assert.equal(await page.locator('#template').count(),0);
+  assert.equal(await page.locator('html').evaluate(e => getComputedStyle(e).colorScheme),'dark');
+  assert.equal(await frame().locator('body').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(255, 255, 255)');
+  await page.getByRole('button', {name:'Switch to light mode'}).click();
+  assert.equal(await page.locator('html').evaluate(e=>getComputedStyle(e).colorScheme),'light');
+});
+
+test('CV import reads PDF and DOCX locally, previews before saving, and handles bad files', async () => {
+  const { zipSync, strToU8 } = await import('fflate');
+  await seed({});
+  page = await browser.newPage();
+  page.setDefaultTimeout(6000);
+  const requests = [];
+  await page.route('**/api/import-text', route => {
+    requests.push(route.request().postDataJSON());
+    return route.fulfill({ json: { resume: fixture } });
+  });
+  await page.goto(base);
+  const choose = async (name, buffer) => {
+    const chooser = page.waitForEvent('filechooser');
+    await page.getByRole('button', {name:'Import CV', exact:true}).click();
+    await (await chooser).setFiles({name, mimeType:'application/octet-stream', buffer});
+  };
+  await page.locator('.cv-start').evaluate(zone => {
+    const dataTransfer = new DataTransfer();
+    dataTransfer.items.add(new File(['invalid'],'damaged.pdf'));
+    zone.dispatchEvent(new DragEvent('drop',{dataTransfer,bubbles:true,cancelable:true}));
+  });
+  await page.getByText('Choose a PDF or Word document (.docx).').waitFor();
+  await page.click('#cv-cancel');
+  const source = await browser.newPage();
+  await source.setContent('<p>Avery Quill</p><p>Software engineer</p><a href="https://example.org/project">Project</a>');
+  const pdf = await source.pdf();
+  await source.close();
+  await choose('resume.pdf',pdf);
+  await page.waitForSelector('#cv-next');
+  assert.equal(requests.length,0);
+  assert.match(await page.inputValue('#cv-text'), /Avery Quill/);
+  assert.match(await page.inputValue('#cv-text'), /https:\/\/example.org\/project/);
+  await page.selectOption('#cv-provider','codex');
+  await page.click('#cv-next');
+  await page.frameLocator('#cv-preview').getByText('Avery Quill').waitFor();
+  assert.equal(requests[0].provider,'codex');
+  assert.deepEqual(await saved(),{});
+  await page.click('#cv-cancel');
+  assert.deepEqual(await saved(),{});
+  const xml = '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>Avery Quill</w:t></w:r></w:p><w:p><w:r><w:t>Engineer</w:t></w:r></w:p></w:body></w:document>';
+  await choose('resume.docx',Buffer.from(zipSync({'word/document.xml':strToU8(xml)})));
+  await page.click('#cv-next');
+  await page.getByRole('button',{name:'Create profile'}).waitFor();
+  assert.equal(requests[1].text,'Avery Quill\nEngineer');
+  await page.click('#cv-next');
+  await page.locator('.identity').getByText('Avery Quill').waitFor();
+  const stale = await api('/api/import-json', { method:'POST', headers:{'if-none-match':'*'}, body:JSON.stringify({basics:{name:'Other'}}) });
+  assert.equal(stale.status,412);
+  assert.deepEqual(await saved(), fixture);
+});
+
+test('Gmail setup, review, cancellation and explicit send with simulated Google account', async () => {
+  const post = body => ({method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify(body)});
+  assert.equal((await api('/api/gmail/send', post({id:'invalid'}))).status, 403);
+  const {slug} = await (await api('/api/variants', post({title:'Engineering', company:'Mail', resume:fixture}))).json();
+  page = await browser.newPage({viewport:{width:390,height:844}, colorScheme:'dark'});
+  page.setDefaultTimeout(5000);
+  let email = '', sends = 0, reviews = 0;
+  await page.route('**/api/gmail', route => route.fulfill({json:{configured:false,email}}));
+  await page.route('**/api/gmail/**', async route => {
+    const {id} = route.request().postDataJSON();
+    const to = 'founder@example.org';
+    if (route.request().url().endsWith('/preview')) {
+      const {meta} = await (await api('/api/variants/' + slug)).json();
+      assert.equal(meta.recipient, to);
+      assert.equal(meta.outreach, 'Subject: Hello\n\nHi Ada,');
+      return route.fulfill({json:{id:String(++reviews), from:email, to, subject:'Hello', text:'Hi Ada,', filename:'resume.pdf', pdf:'JVBERg==' }});
+    }
+    assert.equal(id,'2');
+    sends++;
+    return route.fulfill({json:{receipt:{to,at:new Date().toISOString()}}});
+  });
+  await page.goto(base + '/?gmail=1');
+  assert.equal(page.url(), base + '/');
+  assert.equal(await page.isVisible('#gmail-setup'), false);
+  assert.equal(await page.isVisible('#gmail-settings'), false);
+  await page.goto(base + '/?resume=' + slug + '&gmail=1');
+  assert.equal(page.url(), base + '/?resume=' + slug);
+  await page.click('[data-view=outreach]');
+  assert.equal(await page.isVisible('#gmail-settings'), false);
+  await page.click('#delivery-options summary');
+  await page.click('#gmail-settings');
+  await page.waitForSelector('#gmail-setup[open]');
+  await page.click('#gmail-setup [data-close]');
+  email = 'writer@example.org';
+  await page.goto(base + '/?resume=' + slug);
+  await page.click('[data-view=outreach]');
+  await page.fill('#recipient','founder@example.org');
+  await page.fill('#subject','Hello');
+  await page.fill('#document','Hi Ada,');
+  await page.click('#mail');
+  await page.waitForSelector('#email-review[open]');
+  assert.match(await page.getAttribute('#attachment','href'), /^blob:/);
+  await page.click('#edit-mail');
+  assert.equal(sends,0);
+  await page.click('#mail');
+  await page.click('#send-mail');
+  await page.waitForSelector('#receipt:not(:empty)');
+  assert.equal(sends,1);
+});
+
+test('Open in Gmail uses current fields without OAuth, sending or a receipt', async () => {
+  const body = JSON.stringify({title:'Engineer',company:'Compose',resume:fixture});
+  const {slug} = await (await api('/api/variants',{method:'POST',body})).json();
+  page = await browser.newPage();
+  page.setDefaultTimeout(6000);
+  await page.route('**/api/gmail', route => route.fulfill({json:{configured:false,email:''}}));
+  const requests = [];
+  await page.route('**/api/gmail/**', route => {
+    requests.push(new URL(route.request().url()).pathname);
+    return route.request().url().endsWith('/compose') ? route.continue() : route.abort();
+  });
+  await page.context().route('https://mail.google.com/**', route => route.fulfill({body:'Mock Gmail'}));
+  await page.goto(base + '/?resume=' + slug);
+  await page.click('[data-view=outreach]');
+  await page.click('#compose');
+  assert.match(await page.innerText('#mail-error'), /recipient/);
+  assert.equal(await page.isVisible('#mail'),false);
+  const to = 'ada+work@example.org', su = 'A&B — AI?', text = 'Hi Ada,\n\nC++ & a link https://example.org/?a=b&bcc=ignore#test';
+  await page.fill('#recipient',to);
+  await page.fill('#subject',su);
+  await page.fill('#document',text);
+  const popup = page.waitForEvent('popup');
+  await page.click('#compose');
+  const gmail = await popup;
+  await gmail.waitForURL('https://mail.google.com/**',{timeout:6000});
+  assert.deepEqual(Object.fromEntries(new URL(gmail.url()).searchParams),{view:'cm',fs:'1',to,su,body:text});
+  assert.deepEqual(requests,['/api/gmail/compose']);
+  assert.equal((await (await api('/api/variants/'+slug)).json()).meta.lastSent,undefined);
+  await gmail.close();
+  const download = page.waitForEvent('download');
+  await page.click('#resume-download');
+  assert.match((await download).url(),new RegExp('/'+slug+'/export.pdf$'));
 });

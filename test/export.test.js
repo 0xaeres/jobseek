@@ -74,7 +74,7 @@ test('export.pdf: valid PDF, headers, text has name and bullet, no split words o
 });
 
 test('export.pdf: long resume paginates and no section heading ends a page', async () => {
-  const heads = ['SUMMARY', 'WORK EXPERIENCE', 'PROJECTS', 'EDUCATION', 'AWARDS', 'SKILLS'];
+  const heads = ['PROFESSIONAL SUMMARY', 'PROFESSIONAL EXPERIENCE', 'PROJECTS', 'EDUCATION', 'AWARDS', 'TECHNICAL SKILLS'];
   let multi = 0;
   for (let n = 5; n <= 16; n++) {
     await put({ ...fixture, work: Array.from({ length: n }, () => fixture.work[0]) });

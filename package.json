@@ -4,9 +4,28 @@
   "type": "module",
   "scripts": {
     "start": "node server.js",
-    "test": "node --test"
+    "test": "node --test \"test/**/*.test.js\"",
+    "build": "esbuild ui/studio.jsx --bundle --minify --jsx=automatic --outfile=public/studio.js && tailwindcss -i ui/theme.css -o public/theme.css --minify",
+    "prestart": "npm run build",
+    "pretest": "npm run build"
   },
   "dependencies": {
-    "playwright": "^1.65.0"
+    "@base-ui/react": "^1.10.0",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "fflate": "^0.8.4",
+    "google-auth-library": "^11.4.1",
+    "lucide-react": "^1.95.0",
+    "nodemailer": "^10.6.10",
+    "pdfjs-dist": "^6.5.438",
+    "playwright": "^1.65.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tailwind-merge": "^3.7.3"
+  },
+  "devDependencies": {
+    "@tailwindcss/cli": "^4.3.5",
+    "esbuild": "^0.28.2",
+    "tailwindcss": "^4.3.5"
   }
 }

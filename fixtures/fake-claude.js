@@ -23,6 +23,7 @@ else if (mode === 'fenced') console.log(env('```json\n' + JSON.stringify(good) +
 else if (mode === 'bad-then-ok') console.log(env(calls === 1 ? 'not json at all' : JSON.stringify(good)));
 else if (mode === 'bad-twice') console.log(env('not json at all'));
 else if (mode === 'invalid-shape') console.log(env(JSON.stringify({ basics: { name: 5 } })));
+else if (mode === 'reply') console.log(env(readFileSync(join(dir, 'reply.json'), 'utf8')));  // tests write reply.json into the dir first
 else if (mode === 'exit1') { console.error('boom: auth failed'); process.exit(1); }
 else if (mode === 'huge') { const chunk = 'a'.repeat(65536); for (;;) if (!process.stdout.write(chunk)) await new Promise((r) => process.stdout.once('drain', r)); }
 else if (mode === 'hang') setInterval(() => {}, 1000);

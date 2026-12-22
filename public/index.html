@@ -3,30 +3,186 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>jobseek</title>
+<title>Jobseek · Resume studio</title>
+<script>
+document.documentElement.classList.toggle('dark', (localStorage.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark');
+</script>
+<link rel="stylesheet" href="/theme.css">
 <link rel="stylesheet" href="/style.css">
 </head>
-<body>
+<body class="loading">
 <header class="toolbar">
-  <h1>jobseek</h1>
-  <a class="btn" href="/api/export.pdf" download>Download PDF</a>
-  <a class="btn" href="/api/export.json" download>Download JSON</a>
-  <button type="button" id="upload-btn">Upload JSON</button>
-  <input type="file" id="upload" accept=".json,application/json" hidden>
-  <button type="button" id="import-btn">Import from text</button>
+  <h1><svg width="26" height="30" viewBox="0 0 26 30" aria-hidden="true"><path fill="currentColor" d="M1 1h23v17a11 11 0 0 1-22 0h6a5 5 0 0 0 10 0V7H1z"/><path stroke="currentColor" stroke-width="4" d="M1 12h12"/></svg>Jobseek</h1>
+  <select id="library" aria-label="Open resume"><option value="">Master resume</option></select>
   <span id="status" role="status"></span>
+  <button id="jobs">Find jobs</button>
+  <button id="new" class="primary"><svg width="16" height="16" aria-hidden="true"><path d="M8 2v12M2 8h12" stroke="currentColor" stroke-width="1.6"/></svg>New application</button>
+  <div id="theme"></div>
 </header>
+<div id="setup" hidden></div>
 <main>
+<div class="editor">
+  <div class="title"><h2 id="heading">Master resume</h2><button id="ask">Ask builder</button></div>
+  <div class="row files">
+    <button id="cv-btn">Import CV</button>
+    <input id="cv-file" type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden>
+    <details id="advanced"><summary>Other imports</summary>
+      <button id="import-btn">Import from text</button>
+      <button id="upload-btn">Upload JSON</button>
+    </details>
+    <input type="file" id="upload" accept=".json,application/json" hidden>
+    <button id="duplicate">New resume</button>
+    <button id="delete" hidden>Delete copy</button>
+  </div>
+  <details id="source" hidden><summary>Original posting</summary><a id="original" target="_blank" rel="noreferrer">Open listing</a><p id="description"></p></details>
+  <nav hidden id="tabs"><button data-view="resume">Resume</button><button data-view="letter">Cover letter</button><button data-view="outreach">Outreach</button></nav>
   <div id="form"></div>
-  <iframe id="preview" src="/preview" title="Resume preview"></iframe>
+  <div id="writing" hidden>
+    <div hidden id="mail-fields">
+      <div class="title"><h3>Founder outreach</h3></div>
+      <p id="receipt" role="status"></p>
+      <label>To<input id="recipient" type="email" maxlength="254" placeholder="Verified work email" autocomplete="off"></label>
+      <label>First name<input id="founder" maxlength="80" placeholder="Optional"></label>
+      <label>What caught your attention?<textarea id="angle" maxlength="1500" rows="3" placeholder="A product decision, recent launch or detail from the listing"></textarea></label>
+      <div class="row">
+        <select id="email-provider" aria-label="Email writer"><option value="claude">Claude Code</option><option value="codex">Codex</option></select>
+        <button id="personalize">Draft for founder</button>
+      </div>
+      <small>The writer uses the posting, resume, first name and note. Verify the address yourself.</small>
+      <label>Subject<input id="subject" maxlength="180"></label>
+    </div>
+    <label><span id="doc-name"></span><textarea id="document" rows="19"></textarea></label>
+    <div class="row" id="draft-actions">
+      <button class="primary" id="compose" hidden>Open in Gmail</button>
+      <button id="resume-download" hidden>Download resume PDF</button>
+      <button id="copy">Copy text</button>
+    </div>
+    <button id="mail" hidden>Review email</button>
+    <p id="mail-error" role="alert"></p>
+    <p id="note"></p>
+    <details id="delivery-options" hidden>
+      <summary>Optional direct sending</summary>
+      <button id="gmail-settings">Gmail API settings</button>
+    </details>
+  </div>
+</div>
+<div class="canvas">
+  <div class="actions">
+    <span class="preview-label">Live preview</span>
+    <a class="btn" id="json" href="/api/export.json" download>Download JSON</a>
+    <a class="btn primary" id="pdf" href="/api/export.pdf" download>Download PDF</a>
+  </div>
+  <div class="paper"><iframe id="preview" src="/preview" title="Resume preview"></iframe>
+    <div id="empty" hidden><h2>Your resume starts here</h2><p>Enter your details or import a resume to see the live preview.</p></div>
+  </div>
+</div>
 </main>
+<button class="primary" id="mobile">Preview</button>
+<dialog id="gmail-setup" aria-labelledby="gmail-title">
+  <div class="title"><h2 id="gmail-title">Gmail settings</h2><button data-close>Close</button></div>
+  <p>Choose <strong>Open in Gmail</strong> in a saved application’s Outreach tab to open a prefilled email without setup.</p>
+  <h3>Optional direct sending with PDF</h3>
+  <p id="account" role="status"></p>
+  <div id="gmail-instructions">
+    <p>Jobseek requests your email address and permission to send. It cannot read your inbox.</p>
+    <ol>
+      <li>Choose a project and <a href="https://console.cloud.google.com/apis/library/gmail.googleapis.com" target="_blank" rel="noreferrer">enable Gmail API</a>.</li>
+      <li>Configure <a href="https://console.cloud.google.com/auth/overview" target="_blank" rel="noreferrer">Google Auth Platform</a>. In testing, add your Gmail address as a test user.</li>
+      <li>Create a <a href="https://console.cloud.google.com/auth/clients" target="_blank" rel="noreferrer">Desktop app OAuth client</a> and download its JSON file.</li>
+    </ol>
+    <label><span id="client-label">Desktop client JSON</span><input id="client-file" type="file" accept=".json,application/json"></label>
+    <small>Jobseek stores the client details and refresh token locally in a private file. Testing mode can require weekly sign-in.</small>
+  </div>
+  <p role="alert" id="setup-error"></p>
+  <button id="connect" class="primary">Continue with Google</button>
+  <div id="auth-link" hidden>
+    <p>Complete sign-in in your regular browser on this computer, then return here.</p>
+    <a class="btn primary" id="authorize" target="_blank" rel="noreferrer">Sign in with Google</a>
+    <button id="copy-auth">Copy sign-in link</button>
+    <button id="refresh-auth">Check connection</button>
+  </div>
+  <button id="disconnect" hidden>Disconnect Gmail</button>
+</dialog>
+<dialog id="email-review" aria-labelledby="review-title">
+  <h2 id="review-title">Review email</h2>
+  <p id="previous"></p>
+  <dl id="envelope"></dl>
+  <p id="mail-text"></p>
+  <a class="btn" target="_blank" rel="noopener" id="attachment"></a>
+  <p role="alert" id="send-error"></p>
+  <footer><button id="edit-mail" data-close>Back to edit</button><button id="send-mail" class="primary">Send with Gmail</button></footer>
+</dialog>
+<dialog id="create">
+  <form id="create-form">
+    <h2>New resume</h2>
+    <label>Resume name<input required id="filename" maxlength="100" placeholder="Platform engineering"></label>
+    <label class="check"><input type="checkbox" id="clone" checked>Copy the open resume</label>
+    <footer><button type="button" data-close>Cancel</button><button class="primary">Create resume</button></footer>
+  </form>
+</dialog>
+<dialog id="cv-dialog" aria-labelledby="cv-title">
+  <h2 id="cv-title">Import CV</h2>
+  <p id="cv-status" role="status"></p>
+  <div id="cv-options" hidden>
+    <details><summary>Review extracted text</summary>
+      <textarea id="cv-text" rows="8" aria-label="Extracted text"></textarea>
+    </details>
+    <label>CV builder<select id="cv-provider"><option value="claude">Claude Code</option><option value="codex">Codex</option></select></label>
+    <p>Your file stays on this device. The selected provider receives the text above to organize your resume.</p>
+  </div>
+  <iframe id="cv-preview" title="Imported resume preview" sandbox hidden></iframe>
+  <p id="cv-error" role="alert"></p>
+  <footer><button id="cv-cancel">Cancel</button><button id="cv-next" class="primary" hidden>Build resume</button></footer>
+</dialog>
 <dialog id="import-dlg">
   <form id="import-form">
     <label>Paste your existing resume<textarea id="import-text" rows="14" required></textarea></label>
+    <label>Send resume text to<select id="import-provider"><option value="claude">Claude Code</option><option value="codex">Codex</option></select></label>
     <p id="import-err" role="alert"></p>
     <div class="row"><button type="submit" id="import-go">Import</button><button type="button" id="import-cancel">Cancel</button></div>
   </form>
 </dialog>
+<dialog id="builder">
+  <form id="request">
+    <div class="title"><h2 id="task"></h2><select id="provider" aria-label="AI provider"><option value="claude">Claude Code</option><option value="codex">Codex</option></select></div>
+    <div id="posting">
+      <label>Job link<input id="url" type="url" placeholder="https://…" maxlength="3000"></label>
+      <label>Or paste the job description<textarea id="posting-text" rows="4" maxlength="16000"></textarea></label>
+    </div>
+    <p id="coach">Review what changed, how you measured it and what you personally did. Leave the focus blank for a general review.</p>
+    <label>Focus or extra facts (optional)<textarea id="instruction" rows="3" maxlength="4000" placeholder="Target applied AI roles. Focus on retrieval quality and latency."></textarea></label>
+    <p id="privacy"></p>
+    <div id="review" hidden>
+      <h3>Resume review</h3>
+      <div id="findings"></div>
+      <p id="question"></p>
+      <label hidden id="answer-label">Your answer<textarea id="answer" rows="2" maxlength="1500" placeholder="Add evidence or explain what you couldn’t measure."></textarea></label>
+      <p id="selection"></p>
+      <div id="changes"></div>
+      <div id="drafts">
+        <label>Company<input id="company"></label><label>Job title<input id="role"></label>
+        <label>Cover letter<textarea id="letter" rows="9"></textarea></label>
+        <label>Outreach draft<textarea id="outreach" rows="5"></textarea></label>
+      </div>
+    </div>
+    <p id="error" role="alert"></p>
+    <footer><button type="button" data-close>Cancel</button><button id="generate" class="primary">Generate</button><button type="button" id="accept" hidden class="primary">Save application</button></footer>
+  </form>
+</dialog>
+<dialog id="search">
+  <div class="title"><h2>Jobs open to India</h2><button data-close>Close</button></div>
+  <form id="filters">
+    <label>Ashby boards at AI startups<input required id="boards" value="sarvam, elevenlabs, deepgram"></label>
+    <label>Job title contains any of<input id="roles" value="engineer, developer, scientist, technical" placeholder="All roles"></label>
+    <button class="primary">Search</button>
+    <label class="check"><input type="checkbox" id="auto">Refresh hourly while Jobseek is open</label>
+  </form>
+  <p id="found" role="status"></p>
+  <div id="results"></div>
+</dialog>
+<script src="/studio.js"></script>
 <script src="/app.js"></script>
+<script src="/portal.js"></script>
+<script src="/gmail.js"></script>
 </body>
 </html>

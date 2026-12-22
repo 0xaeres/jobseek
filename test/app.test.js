@@ -35,7 +35,7 @@ test('fixture round-trips through PUT then GET', async () => {
 test('preview contains name, every section heading, every bullet', async () => {
   const html = await (await fetch(`${base}/preview`)).text();
   assert.ok(html.includes('Avery Quill'));
-  for (const h of ['Summary', 'Work Experience', 'Projects', 'Education', 'Awards', 'Skills']) assert.ok(html.includes(`>${h}<`), h);
+  for (const h of ['Professional summary', 'Professional experience', 'Projects', 'Education', 'Awards', 'Technical skills']) assert.ok(html.includes(`>${h}<`), h);
   for (const b of [...fixture.work[0].highlights, ...fixture.projects[0].highlights]) assert.ok(html.includes(b), b);
 });
 
@@ -52,8 +52,8 @@ test('empty resume renders without sections or throwing', () => {
 
 test('missing optional sections are omitted', () => {
   const html = render({ basics: { name: 'Zed' }, skills: fixture.skills });
-  assert.ok(html.includes('>Skills<'));
-  for (const h of ['Summary', 'Work Experience', 'Projects', 'Education', 'Awards']) assert.ok(!html.includes(`>${h}<`), h);
+  assert.ok(html.includes('>Technical skills<'));
+  for (const h of ['Professional summary', 'Professional experience', 'Projects', 'Education', 'Awards']) assert.ok(!html.includes(`>${h}<`), h);
 });
 
 test('HTML in a field is escaped', () => {

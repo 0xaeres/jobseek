@@ -10,3 +10,9 @@ career-ops/
 output/
 tmp/
 skills-lock.json
+
+.impeccable/questions/
+public/studio.js
+public/theme.css
+
+client_secret*.json

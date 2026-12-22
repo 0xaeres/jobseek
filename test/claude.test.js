@@ -62,4 +62,13 @@ test('prompt goes via stdin; flags disable tools, sessions and settings', () => 
   for (const f of ['-p', '--no-session-persistence', '--json-schema', '--strict-mcp-config', '--disable-slash-commands']) assert.ok(args.includes(f), f);
   assert.equal(args[args.indexOf('--tools') + 1], '');
   assert.equal(args[args.indexOf('--setting-sources') + 1], '');
+  assert.equal(args[args.indexOf('--model') + 1], 'sonnet');
+}));
+
+test('JOBSEEK_MODEL overrides the model flag', () => withFake('ok', async (dir) => {
+  const saved = process.env.JOBSEEK_MODEL;
+  process.env.JOBSEEK_MODEL = 'opus';
+  try { await ask(); } finally { saved === undefined ? delete process.env.JOBSEEK_MODEL : process.env.JOBSEEK_MODEL = saved; }
+  const args = JSON.parse(readFileSync(join(dir, 'args'), 'utf8'));
+  assert.equal(args[args.indexOf('--model') + 1], 'opus');
 }));
