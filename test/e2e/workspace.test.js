@@ -218,8 +218,8 @@ test('Skill insights group gaps by what to do, plan up to three and never add a 
 test('Command menu opens views, applications and actions by keyboard', async t => {
   const { page, base, api } = await workspace(t, browser, { page: { colorScheme: 'light' } });
   await api('/api/variants', application('Compiler Engineer', 'Hooli'));
-  await page.goto(base);
-  await page.locator('#form textarea').first().waitFor();
+  await page.goto(base + '/#/resume');
+  await page.getByRole('heading', { name: 'Master resume' }).waitFor();
   const command = async text => {
     await page.keyboard.press('ControlOrMeta+k');
     await page.getByRole('combobox', { name: 'Search commands' }).fill(text);
@@ -231,7 +231,7 @@ test('Command menu opens views, applications and actions by keyboard', async t =
   await command('dark mode');
   assert.equal(await page.locator('html').evaluate(e => getComputedStyle(e).colorScheme), 'dark');
   await page.goBack();
-  await page.locator('#heading').waitFor();
+  await page.getByRole('heading', { name: 'Master resume' }).waitFor();
   await page.goForward();
   await page.getByRole('heading', { name: 'Skill insights' }).waitFor();
   await command('new application');
@@ -298,7 +298,85 @@ test('Settings change theme, assistant, preferences and boards', async t => {
   await page.getByText(/Saved\. Roles/).waitFor();
   assert.deepEqual((await api('/api/preferences')).excludedCompanies, ['sarvam']);
   await page.getByRole('button', { name: 'Connect Gmail' }).click();
-  await page.waitForSelector('#gmail-setup[open]');
+  await page.getByRole('dialog', { name: 'Gmail settings' }).waitFor();
+});
+
+test('An address without a view opens Jobs first and the last view after that, and old links still work', async t => {
+  const { page, base, api } = await workspace(t, browser);
+  const { slug } = await api('/api/variants', application('Compiler Engineer', 'Hooli'));
+  const level = name => page.getByRole('heading', { name, level: 1 });
+  await page.goto(base);
+  await level('Jobs').waitFor();
+  await page.getByRole('link', { name: 'Skill insights' }).click();
+  await level('Skill insights').waitFor();
+  await page.goto('about:blank');
+  await page.goto(base);
+  await level('Skill insights').waitFor();
+  await page.goto(`${base}/?resume=${slug}`);
+  await page.waitForURL(`${base}/#/applications/${slug}`);
+  await page.getByRole('heading', { name: /Compiler Engineer/ }).waitFor();
+});
+
+test('Hourly refresh is off until switched on, runs only then, and never moves the list', async t => {
+  const { page, base } = await workspace(t, browser);
+  await page.clock.install();
+  let searches = 0;
+  page.on('request', request => { if (request.method() === 'POST' && request.url().endsWith('/api/jobs')) searches++; });
+  await openJobs(page, base);
+  assert.equal(searches, 1);
+  await page.clock.fastForward(2 * 3600000);
+  await page.goto(base + '/#/settings');
+  const hourly = page.getByRole('switch', { name: /every hour/ });
+  assert.equal(await hourly.isChecked(), false);
+  assert.equal(searches, 1);
+  await hourly.check();
+  assert.equal(await page.evaluate(() => localStorage.scan), 'true');
+  await page.reload();
+  assert.equal(await hourly.isChecked(), true);
+  await openJobs(page, base);
+  const shown = await rows(page).allTextContents(), title = await heading(page).innerText(), before = searches;
+  await page.route('**/api/jobs', async route => {
+    if (route.request().method() !== 'GET') return route.continue();
+    const list = await (await route.fetch()).json();
+    await route.fulfill({ json: [{ ...list[0], id: 'f'.repeat(64), title: 'Brand New Role' }, ...list] });
+  });
+  await page.clock.fastForward(3600000);
+  await page.getByRole('button', { name: 'Show 1 new role' }).waitFor();
+  assert.equal(searches, before + 1);
+  assert.deepEqual(await rows(page).allTextContents(), shown);
+  assert.equal(await heading(page).innerText(), title);
+});
+
+test('Locations read once, and the search finds both spellings', async t => {
+  const { page, base } = await workspace(t, browser);
+  await page.route('**/api/jobs', async route => {
+    if (route.request().method() !== 'GET') return route.continue();
+    const list = await (await route.fetch()).json();
+    if (list.length) list[0].location = 'Bengaluru, KA, India / Bengaluru, Karnataka, India';
+    if (list.length) list[1].location = 'IN-Bangalore-MSO';
+    await route.fulfill({ json: list });
+  });
+  await openJobs(page, base);
+  assert.match(await rows(page).nth(0).innerText(), /Bengaluru, Karnataka, India/);
+  assert.doesNotMatch(await rows(page).nth(0).innerText(), /KA/);
+  assert.match(await rows(page).nth(1).innerText(), /Bangalore, India/);
+  await page.getByRole('searchbox', { name: 'Filter roles' }).fill('IN-Bangalore-MSO');
+  assert.equal(await rows(page).count(), 1);
+});
+
+test('In a narrow window the score table is closed and the posting starts sooner', async t => {
+  const { page, base } = await workspace(t, browser, { page: { viewport: { width: 1024, height: 768 } } });
+  await openJobs(page, base);
+  await rows(page).filter({ hasText: 'Sarvam AI' }).first().click();
+  await reader(page).getByRole('heading', { name: 'What we look for' }).waitFor();
+  const why = reader(page).getByRole('complementary', { name: 'Why it ranks here' });
+  assert.match(await why.innerText(), /The role matches/);
+  assert.equal(await why.getByRole('row').count(), 0);
+  const top = async () => (await reader(page).getByRole('region', { name: 'Posting' }).boundingBox()).y;
+  const closed = await top();
+  await why.locator('summary').click();
+  assert.equal(await why.getByRole('row').count(), 7);
+  assert.ok(await top() > closed + 100);
 });
 
 for (const colorScheme of ['light', 'dark']) test(`Text contrast is at least 4.5:1 in every view, ${colorScheme}`, async t => {
@@ -338,7 +416,7 @@ test('At 375px the list and reader take turns and nothing overflows', async t =>
   await fits();
   await page.goBack();
   await rows(page).first().waitFor();
-  for (const view of ['applications', 'insights', 'settings', 'jobs/startups']) {
+  for (const view of ['applications', 'insights', 'settings', 'resume', 'jobs/startups']) {
     await page.goto(base + '/#/' + view);
     await page.getByRole('heading', { level: 1 }).last().waitFor();
     await fits();

@@ -14,8 +14,8 @@ Open [Jobseek](http://127.0.0.1:3000). Run `npm test` to test this app independe
 
 ## Your first application
 
-1. Select **Import CV** or drop a PDF or DOCX (up to 10 MB) into the setup box. The browser extracts text locally. Review the text and choose a signed-in provider before selecting **Build resume**. Check the preview against your original before saving. PDFs must be unlocked, have selectable text and contain at most 20 pages. Scans need OCR first. Multi-column layouts and embedded links may need correction. Choose **Start from scratch** for manual entry without AI. Your profile is the contact section of the master resume. Use the pencil button to edit it. The master editor keeps text and JSON under **Other imports**.
-2. Choose **Ask builder** to revise text in existing sections. Add employers, dates, contact details and new entries manually. Use **New resume** for a blank file or a copy. Expand each section to edit it. All documents use one A4 format. Change the appearance in the side rail or in **Settings**.
+1. Select **Import CV** or drop a PDF or DOCX (up to 10 MB) on the first screen. The browser extracts text locally. Review the text and choose a signed-in provider before selecting **Build resume**. Check the preview against your original before choosing **Create profile**. PDFs must be unlocked, have selectable text and contain at most 20 pages. Scans need OCR first. Multi-column layouts and embedded links may need correction. Choose **Start from scratch** for manual entry without AI. Your profile is the contact section of the master resume. Open **Personal details** in **Resume** to edit it. The menu beside **Download PDF** holds **Import CV**, **Import from text**, **Upload JSON**, **Download JSON** and **New copy**.
+2. Choose **Ask the builder** to revise text in existing sections. Add employers, dates, contact details and new entries manually. Use **New copy** for a blank file or a copy. Select a row to edit its fields. Enter adds a bullet, and Alt with the arrow keys moves a bullet or an entry. Cmd or Ctrl+Z undoes any change. The pages beside the editor break exactly where the PDF does. All documents use one A4 format. Change the appearance in the side rail or in **Settings**.
 3. Choose **Tailor application** on a role in **Jobs**, or **New application** and paste a public job URL or the description. Pasted text takes precedence when a page is blocked or rendered by JavaScript. Link extraction uses the first 16,000 characters. A new application always starts from the master resume.
 4. Review the draft on one page: each requirement with its resume evidence or a gap, one question, the resume edits, the letter and the email. Choose **Keep** or **Leave out** for each edit. Edits with new figures or terms start left out. Leaving one out checks the letter and email again and marks sentences that relied on it. Answer the question and choose **Revise** for a fresh proposal. Each draft or revision calls the chosen CLI once. These checks compare text and cannot establish truth.
 5. Choose **Save application**. Nothing is saved before that. An unsaved draft stays until you save it, discard it or close the app. The application page has an overview with a checklist, the resume copy, the cover letter and outreach. In the letter and email, rewrite a marked sentence or choose **I can support this**. Editing that sentence marks it again.
@@ -40,13 +40,13 @@ Keep the downloaded JSON private. Jobseek stores the client and refresh token in
 
 Use a signed-in Claude Code or Codex CLI on the server's PATH. The server can use `CLAUDE_BIN`, `CODEX_BIN`, and `JOBSEEK_MODEL` (Claude defaults to Sonnet). Claude text import can retry once on malformed output. No model runs while typing or searching.
 
-Local storage does not mean offline AI. The selected provider processes the submitted text. The builder omits standard contact fields from basics but retains your name, experience, instructions and relevant job materials. Import sends the full pasted text. The resume editor and the application pages take turns inside one tab. Use one tab or window per application to avoid competing autosaves.
+Local storage does not mean offline AI. The selected provider processes the submitted text. The builder omits standard contact fields from basics but retains your name, experience, instructions and relevant job materials. Import sends the full pasted text. The resume editor, the builder and the application pages never overwrite each other inside one tab. Use one tab or window per application to avoid competing autosaves.
 
 Files live under `data/` or `JOBSEEK_DATA`. Back up this directory for complete applications. Download JSON exports only the active resume. Keep the server on loopback.
 
 ## Finding roles in India
 
-**Jobs** ranks roles from public Greenhouse, Lever and Ashby boards and from YC company pages. The first visit asks what kind of employer you prefer. Change boards, locations and title terms in **Settings**. Listings cache for 15 minutes. **Find startups** asks the chosen assistant to search the web once and lists companies to check separately from confirmed roles. Press `?` in Jobs for the keyboard shortcuts.
+**Jobs** ranks roles from public Greenhouse, Lever and Ashby boards and from YC company pages. The first visit asks what kind of employer you prefer. Change boards, locations and title terms in **Settings**. Listings cache for 15 minutes. Turn on **Automatic refresh** in Settings to look for new roles every hour while Jobseek is open. **Find startups** asks the chosen assistant to search the web once and lists companies to check separately from confirmed roles. Press `?` in Jobs for the keyboard shortcuts.
 
 Explicit India locations and selected cities qualify. Remote APAC, Asia and worldwide matches carry a verification note. Check the posting for residency and employment restrictions. A location match cannot guarantee work authorization.
 
@@ -60,7 +60,7 @@ The builder uses [YC's guidance on showing technologies in context](https://www.
 
 ## How to review a resume
 
-Open **Ask builder** and choose **Review** with a blank focus, or name a role, project or concern. The builder prioritizes a few bullets per request. The same guidance applies when tailoring to a job. Each review or revision uses one CLI invocation.
+Open **Ask the builder** and choose **Review** with a blank focus, or name a role, project or concern. The builder prioritizes a few bullets per request. The same guidance applies when tailoring to a job. Each review or revision uses one CLI invocation.
 
 The review follows Kiriti Badam's [discussion of project depth](https://www.youtube.com/watch?v=QSWCHXccCC4&t=459s) and [resume walkthrough](https://www.youtube.com/watch?v=QSWCHXccCC4&t=565s) with Aish Reganti. Look for an outcome, evidence of its size or significance, and the candidate's own contribution. Explain an important design choice or comparison. Keep system scale separate from improvements you delivered. Use an observable qualitative result when you lack a measurement.
 

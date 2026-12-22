@@ -1,3 +1,5 @@
+import { unzipSync } from 'fflate'
+
 // Documents stay in this browser. Only reviewed text is submitted for structuring.
 async function pdfText(bytes) {
   const pdf = await import('/pdf.mjs');
@@ -24,7 +26,6 @@ async function pdfText(bytes) {
 }
 
 async function wordText(bytes) {
-  const { unzipSync } = await import('/fflate.js');
   let remaining = 5000000;
   let files;
   try {

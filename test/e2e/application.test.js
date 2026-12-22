@@ -172,7 +172,7 @@ test('A draft survives other views, names a usage limit, and asks before it is d
   // Opening the resume editor in between must not lose it either.
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Resume' }).click();
   await page.getByRole('heading', { name: 'Master resume' }).waitFor();
-  await page.locator('#new').click();
+  await page.goto(base + '/#/applications/new');
   await page.getByRole('heading', { name: 'Review your application' }).waitFor();
   await letterBox(page).fill('My own letter.');
   await page.goto(`${base}/#/applications/new/${job.id}`);
@@ -418,12 +418,11 @@ test('The editor and the application pages never save over each other', async t 
   await page.goto(`${base}/#/resume/${slug}`);
   await page.getByRole('heading', { name: 'Example · Backend Engineer' }).waitFor();
   const summary = page.getByRole('textbox', { name: 'Professional summary' });
-  await page.waitForSelector('#form:not([inert]) textarea');
   await summary.fill('Summary from the editor.');
   // And back again before the resume has been saved.
   await page.getByRole('link', { name: 'Back to application' }).click();
-  await page.frameLocator('iframe[title="Resume preview"]:not(#preview)').getByText('Summary from the editor.').waitFor();
-  await until(async () => (await api('/api/variants/' + slug)).meta.letter);
+  await page.frameLocator('iframe[title="Resume preview"]').getByText('Summary from the editor.').waitFor();
+  await until(async () => (await api('/api/variants/' + slug)).resume.basics.summary === 'Summary from the editor.');
   const { meta, resume: copy } = await api('/api/variants/' + slug);
   assert.deepEqual([meta.letter, copy.basics.summary], ['Letter from the page.', 'Summary from the editor.']);
 
@@ -433,9 +432,8 @@ test('The editor and the application pages never save over each other', async t 
   await button(page, 'Review with Claude Code').click();
   await decide(page, 'Professional summary', 'Keep').check();
   await page.goto(`${base}/#/resume/${slug}`);
-  await page.waitForSelector('#form:not([inert]) textarea');
   await summary.fill('Newer words from the editor.');
-  await page.locator('#ask').click();
+  await page.getByRole('link', { name: 'Ask the builder' }).click();
   await button(page, 'Apply to this application').click();
   await page.getByRole('alert').getByText(/Professional summary changed after this review/).waitFor();
   assert.equal((await api('/api/variants/' + slug)).resume.basics.summary, 'Newer words from the editor.');
@@ -445,44 +443,56 @@ test('The editor and the application pages never save over each other', async t 
   await button(page, 'Apply to this application').click();
   await page.waitForURL(`**/#/applications/${slug}/resume`);
   await page.getByRole('link', { name: 'Edit resume' }).click();
-  await page.waitForSelector('#form:not([inert]) textarea');
+  await summary.waitFor();
   assert.equal(await summary.inputValue(), 'Reviewed words from the editor.');
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Resume' }).click();
   await page.getByRole('heading', { name: 'Master resume' }).waitFor();
-  await page.waitForSelector('#form:not([inert]) textarea');
+  await summary.waitFor();
   assert.equal(await summary.inputValue(), resume.basics.summary);
   assert.deepEqual(await api('/api/resume'), resume);
   assert.equal((await api('/api/variants/' + slug)).meta.letter, 'Letter from the page.');
   assert.equal(await page.evaluate(() => window.sameDocument), true);
 });
 
-test('Unsaved resume edits hold the editor and its copy until they are saved', async t => {
+test('A resume copy that cannot be saved keeps its text on every page, and never touches the master', async t => {
   const space = await open(t), { page, base, api } = space;
   const { slug } = await application(space);
   await page.goto(`${base}/#/resume/${slug}`);
-  await page.waitForSelector('#form:not([inert]) textarea');
   await page.route('**/documents', route => route.fulfill({ status: 500, json: { error: 'disk full' } }));
   const summary = page.getByRole('textbox', { name: 'Professional summary' });
   await summary.fill('Not on disk yet.');
-  await page.locator('#status').getByText('Save failed').waitFor();
+  const failed = page.getByRole('alert').getByText('Save failed: disk full');
+  await failed.waitFor();
+  // The master is another file, so it opens and saves meanwhile. The window still warns.
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Resume' }).click();
-  await page.waitForURL(`**/#/resume/${slug}`);
-  assert.equal(await summary.inputValue(), 'Not on disk yet.');
+  await page.getByRole('heading', { name: 'Master resume' }).waitFor();
+  assert.equal(await summary.inputValue(), resume.basics.summary);
+  assert.equal(await failed.count(), 0);
+  await summary.fill('Master words.');
+  await saved(page).waitFor();
   assert.equal(await warns(page), true);
+  await page.goto(`${base}/#/resume/${slug}`);
+  await failed.waitFor();
+  assert.equal(await summary.inputValue(), 'Not on disk yet.');
   await page.getByRole('link', { name: 'Back to application' }).click();
-  await page.getByRole('alert').getByText(/resume editor has changes that could not be saved/).waitFor();
+  await failed.waitFor();
+  // A review waits for the save as well, so it can never run on, or write over, older words.
+  await page.getByRole('link', { name: 'Ask the builder' }).click();
+  await button(page, 'Review with Claude Code').click();
+  await page.getByRole('alert').getByText(/disk full/).first().waitFor();
+  await page.goBack();
   await page.unroute('**/documents');
   await button(page, 'Try again').first().click();
-  await page.getByRole('alert').waitFor({ state: 'detached' });
+  await failed.waitFor({ state: 'detached' });
   assert.equal((await api('/api/variants/' + slug)).resume.basics.summary, 'Not on disk yet.');
+  assert.equal((await api('/api/resume')).basics.summary, 'Master words.');
 });
 
 test('The master resume is reviewed on its own page and changes only when applied', async t => {
   const space = await open(t), { page, base, api, assistant } = space;
   assistant('claude', 'reply', { ...reply, letter: '', outreach: '', requirements: [] });
   await page.goto(base + '/#/resume');
-  await page.waitForSelector('#form textarea');
-  await page.locator('#ask').click();
+  await page.getByRole('link', { name: 'Ask the builder' }).click();
   await button(page, 'Review with Claude Code').click();
   await page.getByText('What the original line shows').first().click();
   await change(page, 'Acme Widgets · Bullet 1').getByText('“Cut deploy time”').waitFor();
@@ -492,7 +502,22 @@ test('The master resume is reviewed on its own page and changes only when applie
   await button(page, 'Apply to master resume').click();
   await page.getByRole('heading', { name: 'Master resume' }).waitFor();
   assert.equal((await api('/api/resume')).work[0].highlights[0], 'Reduced deploy time from 40 to 12 minutes');
-  await page.frameLocator('#preview').getByText('Reduced deploy time from 40 to 12 minutes').waitFor();
+  await page.frameLocator('iframe[title="Resume preview"]').getByText('Reduced deploy time from 40 to 12 minutes').waitFor();
+});
+
+test('A review that fails with nothing typed leaves nothing to lose', async t => {
+  const { page, base } = await workspace(t, browser);
+  let answer;
+  const asked = new Promise(resolve => page.route('**/api/build', route => { answer = () => route.fulfill({ status: 502, json: { error: 'The assistant stopped.' } }); resolve(); }));
+  await page.goto(base + '/#/review');
+  await page.getByRole('button', { name: /^Review with/ }).click();
+  await asked;
+  assert.equal(await warns(page), true);
+  await answer();
+  await page.getByText('The assistant stopped.').waitFor();
+  assert.equal(await warns(page), false);
+  await page.getByLabel('Focus or extra facts (optional)').fill('Target platform roles.');
+  assert.equal(await warns(page), true);
 });
 
 test('Status, follow-up and deletion work from the application page', async t => {

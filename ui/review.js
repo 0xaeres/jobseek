@@ -21,7 +21,7 @@ export function end(key) {
   reviews.set(rest)
 }
 // Something here would be lost: typed text, a running request or a reply.
-export const started = item => !!item?.started
+export const started = item => !!(item?.started || item?.asking)
 unsaved.add(() => Object.values(reviews.get()).some(started))
 
 const timers = {}
@@ -63,44 +63,45 @@ export async function check(key) {
 
 export function ask(key, provider) {
   const { id } = review(key)
-  put(key, { started: true })
+  put(key, { asking: true })
   return run('build:' + id, provider, async provider => {
-    const sent = review(key), slug = slugOf(key)
-    let base, saved = null, jobText = sent.text
-    if (slug) {
-      await openDocument(slug).flush()
-      await window.releaseEditor()
-      const { resume, meta } = await api('/api/variants/' + slug)
-      base = resume
-      jobText = meta.jobText ?? ''
-      // A rewrite already under review is still measured against the text it started from.
-      const start = name => sent[name] ? sent.saved[name] : meta[name] ?? ''
-      saved = { letter: start('letter'), outreach: start('outreach'), answers: meta.answers ?? [] }
-    } else {
-      await window.releaseEditor()
-      base = await api('/api/resume')
-    }
-    const answers = [...sent.proposal || !saved ? sent.answers : saved.answers]
-    if (sent.proposal?.question && sent.answer.trim()) answers.push({ question: sent.proposal.question, answer: sent.answer.trim() })
-    const data = await api('/api/build', { provider, resume: base, application: key === 'new', instruction: sent.instruction.trim(), answers,
-      jobUrl: key === 'new' ? sent.url.trim() : '', jobText,
-      letter: sent.letter || saved?.letter || '', outreach: sent.outreach || saved?.outreach || '' })
-    // Discarded, or replaced by another role, while the assistant was working.
-    if (review(key)?.id !== id) return
-    const now = review(key)
-    // What was typed in the meantime stays, and the new version waits beside it.
-    const fresh = {}, held = {}
-    for (const name of ['letter', 'outreach']) if (data[name] && data[name] !== saved?.[name]) (now[name] === sent[name] ? fresh : held)[name] = data[name]
-    const keep = data.edits.map(edit => {
-      const before = now.proposal?.edits.findIndex(old => old.field === edit.field && JSON.stringify(old.after) === JSON.stringify(edit.after)) ?? -1
-      return before < 0 ? !edit.warning : now.keep[before]
-    })
-    put(key, { base, saved, proposal: data, keep, held, answers: data.answers, claims: data.claims, ...fresh,
-      ...now.answer === sent.answer && { answer: '' },
-      ...now.company === sent.company && { company: data.company || now.company },
-      ...now.title === sent.title && { title: data.title || now.title } })
-    await check(key)
+    try { await revise(key, id, provider) }
+    // A request that failed with nothing typed leaves nothing to lose.
+    finally { if (review(key)?.id === id) put(key, { asking: false }) }
   })
+}
+async function revise(key, id, provider) {
+  const sent = review(key), slug = slugOf(key)
+  let base, saved = null, jobText = sent.text
+  await openDocument(slug || '').flush()
+  if (slug) {
+    const { resume, meta } = await api('/api/variants/' + slug)
+    base = resume
+    jobText = meta.jobText ?? ''
+    // A rewrite already under review is still measured against the text it started from.
+    const start = name => sent[name] ? sent.saved[name] : meta[name] ?? ''
+    saved = { letter: start('letter'), outreach: start('outreach'), answers: meta.answers ?? [] }
+  } else base = await api('/api/resume')
+  const answers = [...sent.proposal || !saved ? sent.answers : saved.answers]
+  if (sent.proposal?.question && sent.answer.trim()) answers.push({ question: sent.proposal.question, answer: sent.answer.trim() })
+  const data = await api('/api/build', { provider, resume: base, application: key === 'new', instruction: sent.instruction.trim(), answers,
+    jobUrl: key === 'new' ? sent.url.trim() : '', jobText,
+    letter: sent.letter || saved?.letter || '', outreach: sent.outreach || saved?.outreach || '' })
+  // Discarded, or replaced by another role, while the assistant was working.
+  if (review(key)?.id !== id) return
+  const now = review(key)
+  // What was typed in the meantime stays, and the new version waits beside it.
+  const fresh = {}, held = {}
+  for (const name of ['letter', 'outreach']) if (data[name] && data[name] !== saved?.[name]) (now[name] === sent[name] ? fresh : held)[name] = data[name]
+  const keep = data.edits.map(edit => {
+    const before = now.proposal?.edits.findIndex(old => old.field === edit.field && JSON.stringify(old.after) === JSON.stringify(edit.after)) ?? -1
+    return before < 0 ? !edit.warning : now.keep[before]
+  })
+  put(key, { started: true, base, saved, proposal: data, keep, held, answers: data.answers, claims: data.claims, ...fresh,
+    ...now.answer === sent.answer && { answer: '' },
+    ...now.company === sent.company && { company: data.company || now.company },
+    ...now.title === sent.title && { title: data.title || now.title } })
+  await check(key)
 }
 
 export function takeHeld(key, name) {
@@ -127,8 +128,7 @@ async function write(key) {
     end(key)
     return 'applications/' + slug
   }
-  if (slug) await openDocument(slug).flush()
-  await window.releaseEditor(async () => {
+  await openDocument(slug || '').write(async () => {
     const path = slug ? '/api/variants/' + slug : '/api/resume'
     const current = await api(path)
     const resume = slug ? current.resume : current

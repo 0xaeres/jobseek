@@ -1,16 +1,16 @@
-import { Bookmark, CircleCheck, Keyboard, RefreshCw, SlidersHorizontal, X } from 'lucide-react'
+import { Bookmark, CircleCheck, Keyboard, RefreshCw, SlidersHorizontal } from 'lucide-react'
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Button } from './components/button'
 import { Dialog } from './components/dialog'
 import { Input } from './components/input'
 import { Popover, PopoverContent, PopoverTrigger } from './components/popover'
 import { Select } from './components/select'
-import { Loading, Offline, Problem, Skeleton, Tabs } from './parts'
+import { Loading, Notice, Offline, Problem, Skeleton, Tabs } from './parts'
 import { FirstVisit, PreferencesForm } from './preferences'
 import { Reader } from './reader'
 import { Startups } from './startups'
 import { applications, changeJob, jobs, navigate, preferences, refreshJobs, showWaiting, useResource, useStore } from './state'
-import { age, and, companyName, count } from './text'
+import { age, and, companyName, count, whereabouts } from './text'
 import { cn } from './utils'
 
 const bands = { strong: 'Strong', possible: 'Possible', stretch: 'Stretch' }
@@ -59,7 +59,7 @@ const Row = memo(function Row({ job, selected, onOpen }) {
       <span className="shrink-0 text-sm tabular-nums"><span className={job.band === 'strong' ? 'font-semibold' : 'text-muted-foreground'}>{bands[job.band]}</span> {job.score}</span>
     </div>
     <div className="flex items-baseline gap-3 text-sm text-muted-foreground">
-      <span className="min-w-0 flex-1 truncate"><span className="text-foreground">{companyName(job.company)}</span>, {job.location || 'location not given'}</span>
+      <span className="min-w-0 flex-1 truncate"><span className="text-foreground">{companyName(job.company)}</span>, {whereabouts(job.location) || 'location not given'}</span>
       <span className="shrink-0 tabular-nums">{age(job.date)}</span>
     </div>
     {(labels.length > 0 || gone || job.saved || job.applied) && <div className="mt-0.5 flex gap-3 overflow-hidden text-xs whitespace-nowrap text-muted-foreground">
@@ -92,7 +92,7 @@ function Roles({ prefs, state, selected }) {
   const matching = useMemo(() => {
     const words = text.toLowerCase().split(/\s+/).filter(Boolean)
     return present.filter(job => {
-      const line = [job.title, companyName(job.company), job.location].join(' ').toLowerCase()
+      const line = [job.title, companyName(job.company), job.location, whereabouts(job.location)].join(' ').toLowerCase()
       return words.every(word => line.includes(word))
     })
   }, [present, text])
@@ -127,7 +127,7 @@ function Roles({ prefs, state, selected }) {
   const act = useRef()
   act.current = e => {
     if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || help || adjusting ||
-        e.target.closest('input, textarea, select, [contenteditable], [role=dialog], dialog') || document.querySelector('dialog[open], [role=dialog]')) return
+        e.target.closest('input, textarea, select, [contenteditable], [role=dialog]') || document.querySelector('[role=dialog]')) return
     const control = e.target.closest('button, a, summary')
     const at = visible.findIndex(j => j.id === id)
     const step = { j: 1, ArrowDown: 1, k: -1, ArrowUp: -1 }[e.key]
@@ -196,11 +196,7 @@ function Roles({ prefs, state, selected }) {
           Show {count(waiting.added, 'new role')}</Button>}
       </div>
       {rows?.length > 0 && <Notices state={state} hasRows/>}
-      {undo && <div role={undo.error ? 'alert' : 'status'} className="flex shrink-0 items-center gap-2 border-t bg-card py-2 pr-2 pl-4 text-sm">
-        <span className="min-w-0 flex-1 truncate">{undo.error ?? `Dismissed ${undo.job.title}`}</span>
-        {undo.job && <Button variant="outline" size="sm" onClick={restore}>Undo</Button>}
-        <Button variant="ghost" size="icon-sm" aria-label="Close message" onClick={() => setUndo(null)}><X/></Button>
-      </div>}
+      {undo && <Notice error={undo.error} undo={undo.job && restore} close={() => setUndo(null)}>Dismissed {undo.job?.title}</Notice>}
     </section>
     <section ref={reader} aria-label="Role" tabIndex={-1} className={cn('min-h-0 overflow-y-auto -outline-offset-2!', !selected && 'max-rail:hidden')}>
       {id ? <Reader key={id} id={id} job={job ?? rows?.find(j => j.id === id)} onSave={toggle} onDismiss={dismiss}/>

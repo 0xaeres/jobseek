@@ -21,12 +21,8 @@
   --tint: oklch(0.23 0.03 262 / 6%);
   --shadow: oklch(0.23 0.03 262 / 9%);
   --scrim: oklch(0.23 0.03 262 / 32%);
-  --paper: var(--rail);
   /* The resume prints on white in both modes. */
   --sheet: oklch(1 0 0);
-  --sheet-ink: oklch(0.38 0.04 255);
-  --sheet-heading: oklch(0.42 0.11 252);
-  --sheet-line: oklch(0.91 0.008 240);
 }
 :root.dark {
   color-scheme: dark;
@@ -109,7 +105,11 @@
 /* Rows off screen skip layout and paint, which keeps several hundred of them fast. */
 @utility lazy-row { content-visibility: auto; contain-intrinsic-size: auto 62px; }
 
-@media (width < 40rem) { :root { --bar: 56px; } }
+/* Where a dragged row would land. */
+[data-drop]::after { content: ""; position: absolute; inset-inline: 0; top: -1px; height: 2px; background: var(--accent); }
+[data-drop=after]::after { top: auto; bottom: -1px; }
+/* Beside the posting the score table always shows. Above it, on narrow windows, it starts closed. */
+@container (width >= 760px) { .score::details-content { content-visibility: visible; } }
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }

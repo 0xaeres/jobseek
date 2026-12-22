@@ -5,7 +5,7 @@ import { Button, buttonVariants } from './components/button'
 import { openDocument, useDocument } from './document'
 import { splitEmail, words } from './edits'
 import { Outreach } from './outreach'
-import { Ask, Download, ExternalLink, Loading, Page, Problem, Tabs } from './parts'
+import { Ask, Download, ExternalLink, Loading, Page, Problem, SaveFailed, Tabs } from './parts'
 import { blocks } from './posting'
 import { Blocks } from './reader'
 import { Builder, Diff, Requirements } from './reviewing'
@@ -20,7 +20,7 @@ const states = { editing: 'Editing', saving: 'Saving', saved: 'Saved' }
 
 export function Application({ slug, tab }) {
   const doc = openDocument(slug)
-  const { resume, meta, noContact, state, error, problem, missing, version } = useDocument(slug)
+  const { resume, meta, noContact, state, error, problem, missing, version, held } = useDocument(slug)
   const [message, setMessage] = useState({})
   const [asking, setAsking] = useState(false)
   useEffect(() => { doc.load() }, [doc])
@@ -40,13 +40,13 @@ export function Application({ slug, tab }) {
   if (missing) return <Page title="Application not found"><p className="mb-4 text-muted-foreground">It may have been deleted.</p>{back}</Page>
   if (!resume) return <Page title="Application">{problem ? <Problem retry={doc.load}>{problem}</Problem> : <Loading label="Loading the application" className="h-16"/>}</Page>
   const shown = tab === 'review' ? 'resume' : tab in tabs ? tab : ''
-  return <main className="mx-auto w-full max-w-[1240px] px-5 pt-5 pb-16 sm:px-8">
+  return <main inert={held} className="mx-auto w-full max-w-[1240px] px-5 pt-5 pb-16 sm:px-8">
     <div className="flex justify-between gap-4">{back}<span role="status" className="text-sm text-muted-foreground">{states[state]}</span></div>
     <header className="mt-3 flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
       <div className="min-w-0 wrap-anywhere"><h1 className="text-2xl leading-tight font-semibold tracking-tight text-balance">{meta.title || slug}</h1>
         <p className="mt-1 text-muted-foreground tabular-nums">{[meta.company, since(app)].filter(Boolean).join(' · ')} <ExternalLink href={meta.jobUrl} className="ml-2">Original posting</ExternalLink></p></div>
       <div className="flex flex-wrap items-center gap-2">
-        <FollowUp app={app} setDate={date => update(...dateChange(date))}/>
+        <FollowUp app={app} className="max-sm:-ml-2.5" setDate={date => update(...dateChange(date))}/>
         <Status app={app} setStatus={status => update(...statusChange(app, status))} className="w-34"/>
         <Button variant="ghost" size="icon" aria-label="Delete application" title="Delete application" onClick={() => setAsking(true)}><Trash2/></Button>
       </div>
@@ -55,7 +55,7 @@ export function Application({ slug, tab }) {
       <Tabs label="Application" className="h-10 overflow-x-auto" items={Object.entries(tabs).map(([key, label]) => ['applications/' + slug + (key && '/' + key), label, shown === key])}/>
     </div>
     <div className="mt-3 empty:hidden">{message.error ? <Problem>{message.error}</Problem> : message.text && <p role="status" className="text-sm text-muted-foreground">{message.text}</p>}</div>
-    {state === 'failed' && <div className="mt-3"><Problem retry={() => doc.flush().catch(() => {})}>Save failed: {error} Your text is kept here, and Jobseek tries again every few seconds.</Problem></div>}
+    {state === 'failed' && <div className="mt-3"><SaveFailed doc={doc} error={error}/></div>}
     {problem && <div className="mt-3"><Problem retry={doc.load}>{problem}</Problem></div>}
     <div className="mt-6">
       {tab === 'review' ? <Review slug={slug}/> : shown === 'resume' ? <Resume slug={slug} meta={meta} doc={doc} version={version}/>

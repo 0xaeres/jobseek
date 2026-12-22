@@ -1,4 +1,4 @@
-import { CircleAlert, FileDown, LoaderCircle, WifiOff } from 'lucide-react'
+import { CircleAlert, FileDown, LoaderCircle, WifiOff, X } from 'lucide-react'
 import { useState, useSyncExternalStore } from 'react'
 import { Button, buttonVariants } from './components/button'
 import { Dialog } from './components/dialog'
@@ -92,13 +92,24 @@ export function Ask({ open, onClose, title, action, run, children }) {
   </Dialog>
 }
 
+// One line about the last action, with a way back.
+export function Notice({ error, children, undo, close }) {
+  return <div role={error ? 'alert' : 'status'} className="flex shrink-0 items-center gap-2 border-t bg-card py-2 pr-2 pl-4 text-sm">
+    <span className="min-w-0 flex-1 truncate" title={error}>{error ?? children}</span>
+    {undo && <Button variant="outline" size="sm" onClick={undo}>Undo</Button>}
+    <Button variant="ghost" size="icon-sm" aria-label="Close message" onClick={close}><X/></Button>
+  </div>
+}
+
+export const SaveFailed = ({ doc, error }) => <Problem retry={() => doc.flush().catch(() => {})}>Save failed: {error.replace(/\.?$/, '.')} Your text is kept here, and Jobseek tries again every few seconds.</Problem>
+
 // A download that waits for the last edit to be saved.
-export function Download({ href, before, className, children }) {
+export function Download({ href, before, className, children, ...props }) {
   async function click(event) {
     if (!before.dirty()) return
     event.preventDefault()
     const link = event.currentTarget
     try { await before.flush(); link.click() } catch { /* The page shows the save error. */ }
   }
-  return <a href={href} download onClick={click} className={cn(buttonVariants({ variant: 'outline' }), className)}><FileDown/>{children}</a>
+  return <a href={href} download onClick={click} className={cn(buttonVariants({ variant: 'outline' }), className)} {...props}><FileDown/>{children}</a>
 }

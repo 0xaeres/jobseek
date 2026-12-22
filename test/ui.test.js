@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { applyEdits, joinEmail, outdated, place, splitEmail, wordDiff } from '../ui/edits.js';
 import { blocks } from '../ui/posting.js';
-import { age, companyName, companySlug, followUp, httpsUrl, inDays, sentence } from '../ui/text.js';
+import { assign, filled, hint, keyOf, rewrite, tidy } from '../ui/resume.js';
+import { age, companyName, companySlug, followUp, httpsUrl, inDays, sentence, whereabouts } from '../ui/text.js';
 
 test('A posting becomes headings, paragraphs and lists', () => {
   assert.deepEqual(blocks(`ABOUT ACME
@@ -115,4 +116,65 @@ test('A flagged edit says which of its new terms the resume already uses', async
   assert.deepEqual(elsewhere('Check terminology (Solana, Rust, C++)', resume), ['Solana', 'C++']);
   assert.deepEqual(elsewhere('Check terminology (Sol)', resume), []);
   assert.deepEqual(elsewhere('Confirm new figures or units (9)', resume), []);
+});
+
+test('A location reads once and without office codes', () => {
+  assert.equal(whereabouts('Bengaluru, KA, India / Bengaluru, Karnataka, India'), 'Bengaluru, Karnataka, India');
+  assert.equal(whereabouts('IN-Bangalore-MSO'), 'Bangalore, India');
+  assert.equal(whereabouts('IN-Pune'), 'Pune, India');
+  assert.equal(whereabouts('Bangalore; Bengaluru, India'), 'Bengaluru, India');
+  assert.equal(whereabouts('Noida , Uttar Pradesh , India'), 'Noida, Uttar Pradesh, India');
+  assert.equal(whereabouts('Delhi, Delhi'), 'Delhi');
+  assert.equal(whereabouts('tamil nadu'), 'Tamil Nadu');
+  // Different places all stay.
+  assert.equal(whereabouts('Remote, India; Remote, Israel'), 'Remote, India / Remote, Israel');
+  assert.equal(whereabouts('Hyderabad/Bangalore'), 'Hyderabad / Bangalore');
+  assert.equal(whereabouts('Remote - India'), 'Remote - India');
+  assert.equal(whereabouts('Remote; Remote, India'), 'Remote / Remote, India');
+  assert.equal(whereabouts(''), '');
+  assert.equal(whereabouts(undefined), '');
+});
+
+test('One change to a resume leaves everything else as it was, and blank lines are not saved', () => {
+  const resume = { $schema: 'x', basics: { name: 'A', extra: ['', 1] }, work: [{ name: 'Acme', odd: { a: [''] }, highlights: ['One', ''] }, { name: 'Other' }], custom: ['', 'kept'] };
+  const next = assign(resume, 'work.0.name', 'Acme Ltd');
+  assert.deepEqual(next, { ...resume, work: [{ ...resume.work[0], name: 'Acme Ltd' }, resume.work[1]] });
+  assert.equal(next.work[1], resume.work[1]);
+  assert.equal(keyOf(next.work[0]), keyOf(resume.work[0]));
+  assert.notEqual(keyOf(next.work[1]), keyOf(next.work[0]));
+  assert.deepEqual(assign({ basics: { name: 'A' } }, 'basics.location.city', 'Pune'), { basics: { name: 'A', location: { city: 'Pune' } } });
+  assert.deepEqual(assign({ basics: { name: 'A', url: 'x' } }, 'basics.url'), { basics: { name: 'A' } });
+  assert.deepEqual(filled(next), { ...next, work: [{ ...next.work[0], highlights: ['One'] }, next.work[1]] });
+  assert.deepEqual(filled({ basics: { label: 'B' } }), { basics: { label: 'B', name: '' } });
+  assert.deepEqual(filled({}), {});
+});
+
+test('A malformed resume is made safe to edit, and a sound one is unchanged', () => {
+  const sound = { basics: { name: 'A', profiles: [{ network: 'X', note: 3 }] }, work: [{ highlights: ['a'], emphasis: [{ line: 'a', phrase: 'a' }] }], languages: [{ language: 'Hindi' }] };
+  assert.deepEqual(tidy(sound), sound);
+  assert.deepEqual(tidy({ basics: { name: 'Odd', profiles: 'nope', location: [] }, work: [{ name: 'W', highlights: 'one bullet' }, 'junk'], skills: [{ keywords: 'Go' }], projects: [{ keywords: 5 }], education: null }),
+    { basics: { name: 'Odd', profiles: [], location: {} }, work: [{ name: 'W', highlights: ['one bullet'] }, {}], skills: [{ keywords: ['Go'] }], projects: [{ keywords: [] }], education: [] });
+  for (const bad of [null, 'x', [1]]) assert.deepEqual(tidy(bad), {});
+});
+
+test('Bold print follows an edited bullet while its phrase survives', () => {
+  const entry = { highlights: ['Cut time to 12 minutes', 'Other'], emphasis: [{ line: 'Cut time to 12 minutes', phrase: '12 minutes', by: 'x' }] };
+  const next = rewrite(entry, 0, 'Reduced time to 12 minutes');
+  assert.deepEqual(next, { highlights: ['Reduced time to 12 minutes', 'Other'], emphasis: [{ line: 'Reduced time to 12 minutes', phrase: '12 minutes', by: 'x' }] });
+  // Broken for a moment while typing: the mark waits on the last line that had it.
+  const broken = rewrite(next, 0, 'Reduced time');
+  assert.deepEqual(broken.emphasis, next.emphasis);
+  // A twin of the line keeps its own mark.
+  assert.equal(rewrite({ ...entry, highlights: [entry.highlights[0], entry.highlights[0]] }, 1, 'Cut it to 12 minutes').emphasis.length, 2);
+  assert.deepEqual(rewrite({ highlights: ['a'] }, 0, 'b'), { highlights: ['b'] });
+});
+
+test('A bullet gets at most one quiet hint', () => {
+  assert.equal(hint('Cut deploy time from 40 to 12 minutes'), '');
+  assert.equal(hint('Handles 10k jobs per second'), '');
+  assert.match(hint('Reduced deploy time for every team'), /how much/i);
+  assert.match(hint('Responsible for the deploy pipeline'), /what changed/i);
+  assert.match(hint('Reduced costs 5% ' + 'and more words '.repeat(20)), /two printed lines/);
+  assert.equal(hint(''), '');
+  assert.equal(hint('Draft'), '');
 });

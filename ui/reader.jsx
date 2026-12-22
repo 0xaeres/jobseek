@@ -4,7 +4,7 @@ import { Button } from './components/button'
 import { ExternalLink, Loading, Problem, Skeleton, TaskStatus } from './parts'
 import { blocks } from './posting'
 import { api, navigate, providers, run, useProvider, useTask } from './state'
-import { age, companyName, day, sentence } from './text'
+import { age, companyName, day, sentence, whereabouts } from './text'
 
 const bands = { strong: 'Strong match', possible: 'Possible match', stretch: 'Stretch' }
 const parts = [['role', 'Role', 30], ['skills', 'Skills', 25], ['experience', 'Experience', 15], ['geography', 'Location', 12], ['employer', 'Employer', 10], ['freshness', 'Freshness', 8]]
@@ -30,13 +30,13 @@ export function Reader({ id, job, onSave, onDismiss }) {
     ? <Problem retry={load}>{error === 'Listing not found' ? 'This role is no longer stored. Choose another from the list.' : error}</Problem>
     : <Loading label="Loading the role" className="h-20" rows={4}/>}</div>
 
-  const facts = [role.location || 'Location not given', workplaces[role.workplace], role.date ? `Posted ${day(role.date)}, ${age(role.date).toLowerCase()}` : 'Date not given'].filter(Boolean)
+  const facts = [whereabouts(role.location) || 'Location not given', workplaces[role.workplace], role.date ? `Posted ${day(role.date)}, ${age(role.date).toLowerCase()}` : 'Date not given'].filter(Boolean)
   return <article className="@container px-5 pt-5 pb-16 sm:px-8 rail:pt-7">
     <a href="#/jobs" className="link mb-4 inline-flex items-center gap-1.5 text-sm rail:hidden"><ArrowLeft size={16}/>All roles</a>
     <header>
       <h2 className="max-w-[34ch] text-2xl leading-tight font-semibold tracking-tight text-balance wrap-anywhere">{role.title}</h2>
       <p className="mt-1.5 text-lg">{companyName(role.company)}</p>
-      <p className="mt-1 text-muted-foreground tabular-nums">{facts.join(' · ')}</p>
+      <p className="mt-1 text-muted-foreground tabular-nums">{facts.slice(0, -1).join(' · ')} · <span className="whitespace-nowrap">{facts.at(-1)} · <ExternalLink href={role.url}>Original posting</ExternalLink></span></p>
       {role.status === 'closed' && <p className="mt-2 text-caution">This role is no longer on the job board.</p>}
       {role.status === 'unknown' && <p className="mt-2 text-caution">This role has not been confirmed in the last day. Open the original posting before you apply.</p>}
       {role.eligibility === 'uncertain' && <p className="mt-2 text-caution">Check that it accepts applicants in India.</p>}
@@ -45,7 +45,6 @@ export function Reader({ id, job, onSave, onDismiss }) {
         <Button variant="outline" aria-pressed={!!role.saved} onClick={() => onSave(role)}>{role.saved ? <BookmarkCheck/> : <Bookmark/>}{role.saved ? 'Saved' : 'Save'}</Button>
         <Button variant="outline" onClick={() => onDismiss(role)}><X/>Dismiss</Button>
         <Button variant="outline" disabled={task.running} onClick={() => check(provider)}>Check my fit with {providers[provider]}</Button>
-        <ExternalLink href={role.url} className="ml-1 text-sm">Original posting</ExternalLink>
       </div>
       {error && <div className="mt-4"><Problem retry={load}>{error}</Problem></div>}
     </header>
@@ -55,13 +54,14 @@ export function Reader({ id, job, onSave, onDismiss }) {
         <h3 className="text-base font-semibold">Why it ranks here</h3>
         <p className="mt-1 text-lg tabular-nums">{bands[job.band]}, {job.score} of 100</p>
         <ul className="mt-3 grid max-w-[60ch] gap-2 text-base">{job.reasons.map(reason => <li key={reason}>{sentence(reason)}</li>)}</ul>
-        <table className="mt-5 w-full max-w-[320px] text-sm tabular-nums">
+        <details className="score mt-3 @min-[760px]:mt-5"><summary className="text-sm @min-[760px]:hidden">Score by part</summary>
+        <table className="w-full max-w-[320px] text-sm tabular-nums">
           <caption className="sr-only">Score by part</caption>
           <thead><tr className="border-b text-left text-muted-foreground"><th scope="col" className="py-1 font-normal">Part</th><th scope="col" className="py-1 text-right font-normal">Points</th></tr></thead>
           <tbody>{parts.map(([key, label, most]) => <tr key={key} className="border-b last:border-0">
             <th scope="row" className="py-1 text-left font-normal">{label}</th>
             <td className="py-1 text-right">{Math.round(job.components[key])} <span className="text-muted-foreground">of {most}</span></td></tr>)}</tbody>
-        </table>
+        </table></details>
       </aside>}
 
       <div className="min-w-0 max-w-[68ch] @min-[760px]:col-start-1">

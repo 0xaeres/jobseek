@@ -7,7 +7,7 @@ import { elsewhere, place, plain, wordDiff } from './edits'
 import { Ask, Choice, ExternalLink, Loading, Offline, Page, Problem, TaskStatus } from './parts'
 import { ask, begin, check, dropHeld, edit, end, save, started, takeHeld, useReview } from './review'
 import { api, applications, navigate, providers, useProvider, useTask } from './state'
-import { and, companyName, count } from './text'
+import { and, companyName, count, whereabouts } from './text'
 import { EmailEditor, explain, Writing } from './writing'
 
 const Section = ({ title, help, children }) => <section aria-label={title} className="mt-10">
@@ -184,7 +184,7 @@ export function NewApplication({ jobId }) {
       <Button variant="destructive" onClick={() => load(true)}>Discard it and start this role</Button></div>
   </Page>
   if (!item || !mine) return <Page title={title}><Loading label="Loading the role" rows={3} className="h-16"/></Page>
-  const role = <>{item.jobId && <p className="text-lg">{item.title}, {item.company}</p>}{item.jobId && item.location && <p className="text-muted-foreground">{item.location}</p>}</>
+  const role = <>{item.jobId && <p className="text-lg">{item.title}, {item.company}</p>}{item.jobId && item.location && <p className="text-muted-foreground">{whereabouts(item.location)}</p>}</>
   if (item.proposal) return <Page title={title}>
     {!item.jobId && item.title && <p className="-mt-4 mb-6 text-muted-foreground wrap-anywhere">{[item.title, item.company].filter(Boolean).join(', ')}</p>}
     {item.jobId && <div className="-mt-4 mb-6">{role}</div>}

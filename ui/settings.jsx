@@ -3,9 +3,10 @@ import { X } from 'lucide-react'
 import { Button } from './components/button'
 import { Input } from './components/input'
 import { Select } from './components/select'
+import { openGmailSettings } from './connection'
 import { Choice, Loading, Page, Problem } from './parts'
-import { PreferencesForm } from './preferences'
-import { gmail, openGmailSettings, preferences, providers, savePreferences, setProvider, setTheme, useProvider, useResource, useTheme } from './state'
+import { Check, PreferencesForm } from './preferences'
+import { gmail, preferences, providers, savePreferences, setHourly, setProvider, setTheme, useHourly, useProvider, useResource, useTheme } from './state'
 import { companyName, count } from './text'
 
 const sources = { greenhouse: 'Greenhouse', lever: 'Lever', ashby: 'Ashby' }
@@ -28,6 +29,9 @@ export function Settings() {
     <Section title="Search preferences" help="These decide which roles are kept and how they are ranked.">
       {prefs ? <PreferencesForm prefs={prefs} full/> : waiting}</Section>
     <Section title="Job boards" help="Public company boards that Jobseek reads for roles.">{prefs ? <Boards boards={prefs.boards}/> : waiting}</Section>
+    <Section title="Automatic refresh" help="Off unless you turn it on.">
+      <Check role="switch" checked={useHourly()} onChange={e => setHourly(e.target.checked)}>Look for new roles every hour while Jobseek is open</Check>
+      <p className="mt-1 text-sm text-muted-foreground">New roles wait behind a button in Jobs, so the list never moves by itself.</p></Section>
     <Section title="Gmail" help="Optional. Sends an application email with the PDF attached after you review it."><Gmail/></Section>
   </Page>
 }

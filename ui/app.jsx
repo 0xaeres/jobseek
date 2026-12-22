@@ -5,16 +5,19 @@ import { Button } from './components/button'
 import { Dialog } from './components/dialog'
 import { Application } from './application'
 import { Applications } from './applications'
+import { GmailSettings } from './connection'
+import { openDocument } from './document'
+import { Editor } from './editor'
 import { Insights } from './insights'
 import { Jobs } from './jobs'
 import { MasterReview, NewApplication } from './reviewing'
 import { Settings } from './settings'
-import { applications, isDark, navigate, refreshJobs, setTheme, useResource, useRoute, useTheme } from './state'
+import { applications, isDark, navigate, refreshJobs, setTheme, start, useResource, useRoute, useTheme } from './state'
 import { cn } from './utils'
 
 const ApplicationViews = ({ detail, tab }) => !detail ? <Applications/> : detail === 'new' ? <NewApplication jobId={tab}/> : <Application slug={detail} tab={tab}/>
 const views = {
-  jobs: ['Jobs', BriefcaseBusiness, Jobs], applications: ['Applications', Files, ApplicationViews], resume: ['Resume', FileText],
+  jobs: ['Jobs', BriefcaseBusiness, Jobs], applications: ['Applications', Files, ApplicationViews], resume: ['Resume', FileText, Editor],
   insights: ['Skill insights', ChartNoAxesColumn, Insights], settings: ['Settings', Gear, Settings]
 }
 
@@ -77,26 +80,22 @@ function Commands({ close }) {
   </Autocomplete.Root>
 }
 
-// The editor is plain DOM code that finds its elements by id, so it moves in once and stays.
-const adopt = node => { node?.append(document.getElementById('resume-view')) }
-
 export function App() {
   const { view, detail, tab } = useRoute()
   const [menu, setMenu] = useState(false)
   const page = useRef(null)
-  const View = view === 'review' ? MasterReview : views[view][2]
+  const View = view === 'review' ? MasterReview : views[view]?.[2]
   const current = view === 'review' ? 'resume' : view === 'resume' && detail ? 'applications' : view
-  useEffect(() => { document.title = views[current][0] + ' · Jobseek' }, [current])
-  useEffect(() => { page.current?.scrollTo(0, 0) }, [view, detail, tab])
-  // The editor holds its resume only while it is on screen. See public/app.js.
-  const copy = view === 'resume' ? detail : null
   useEffect(() => {
-    if (copy === null) window.releaseEditor?.().catch(() => { /* The editor shows its own save error and retries. */ })
-    else window.openEditor?.(copy)
-  }, [copy])
+    const master = openDocument('')
+    // An unreadable resume is not a missing one. The editor explains it.
+    master.load().then(() => start(!!master.get().resume?.basics?.name?.trim()))
+  }, [])
+  useEffect(() => { if (current) document.title = views[current][0] + ' · Jobseek' }, [current])
+  useEffect(() => { page.current?.scrollTo(0, 0) }, [view, detail, tab])
   useEffect(() => {
     const onKey = e => {
-      if (e.key.toLowerCase() !== 'k' || !(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || document.querySelector('dialog[open]')) return
+      if (e.key.toLowerCase() !== 'k' || !(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey) return
       e.preventDefault()
       setMenu(open => !open)
     }
@@ -106,9 +105,9 @@ export function App() {
   return <div className="isolate flex h-dvh max-sm:flex-col">
     <Rail current={current}/>
     <div className="relative min-h-0 min-w-0 flex-1">
-      <div hidden={view !== 'resume'} ref={adopt} className="h-full overflow-y-auto"/>
-      {View && <div ref={page} className="relative h-full overflow-y-auto" key={view === 'applications' ? view + detail : view}><View detail={detail} tab={tab}/></div>}
+      {View && <div ref={page} className="relative h-full overflow-y-auto" key={view === 'applications' || view === 'resume' ? view + detail : view}><View detail={detail} tab={tab}/></div>}
     </div>
+    <GmailSettings/>
     <CommandMenu open={menu} setOpen={setMenu}/>
   </div>
 }

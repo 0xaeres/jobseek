@@ -67,10 +67,10 @@ test('job review, interactive answer, document autosave, exports and independent
     browser = await chromium.launch();
     const page = await browser.newPage();
     page.setDefaultTimeout(8000);
-    await page.goto(url);
-    await page.waitForSelector('#form textarea');
+    await page.goto(url + '/#/resume');
+    await page.getByRole('textbox',{name:'Professional summary'}).waitFor();
     const choice = (edit, name) => page.getByRole('listitem',{name:edit}).getByRole('radio',{name,exact:true});
-    await page.click('#ask');
+    await page.getByRole('link',{name:'Ask the builder'}).click();
     await page.getByRole('button',{name:'Review with Claude Code'}).click();
     await page.getByText('Your contribution',{exact:true}).first().waitFor({state:'attached'});
     assert.equal(await page.getByRole('listitem',{name:'Acme Widgets · Bullet 1'}).locator('del').first().innerText(),'Cut deploy time from 40 to 12 minutes');
@@ -95,7 +95,6 @@ test('job review, interactive answer, document autosave, exports and independent
     await page.waitForURL('**/#/applications/example-engineer');
     await page.goto(url + '/#/resume/example-engineer');
     await page.getByRole('heading',{name:'Example · Engineer'}).waitFor();
-    await page.waitForSelector('#form:not([inert]) textarea');
     assert.equal(await page.getByRole('textbox', {name:'Professional summary'}).inputValue(),'I build services.');
     await page.goto(url + '/#/applications/example-engineer/letter');
     await page.getByRole('textbox',{name:'Cover letter'}).fill('My letter <b>draft</b>');

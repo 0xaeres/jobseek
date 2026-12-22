@@ -10,11 +10,11 @@ export function createStore(value) {
 }
 export const useStore = store => useSyncExternalStore(store.subscribe, store.get)
 
-export async function api(path, body, method = 'POST') {
+export async function api(path, body, method = 'POST', headers) {
   let response
   try {
     response = await fetch(path, body === undefined ? {} : {
-      method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body)
+      method, headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body)
     })
   } catch {
     throw new Error('Jobseek is not responding. Check that it is still running, then try again.')
@@ -43,10 +43,6 @@ export const applications = resource('/api/variants')
 export const insights = resource('/api/insights')
 export const leads = resource('/api/leads')
 export const gmail = resource('/api/gmail')
-export function openGmailSettings() {
-  document.getElementById('gmail-setup').addEventListener('close', gmail.load, { once: true })
-  window.openGmailSettings()
-}
 export function useResource(source) {
   useEffect(() => { source.load() }, [source])
   return useStore(source)
@@ -90,21 +86,26 @@ system.addEventListener('change', () => setTheme(themeStore.get()))
 
 // Routes: #/view/detail/tab. An address without a hash is the last view.
 const views = ['jobs', 'applications', 'resume', 'review', 'insights', 'settings']
-// Links from older versions name the copy in the query.
+// Links from older versions name the copy in the query. Nothing else is kept there.
 const linked = new URLSearchParams(location.search).get('resume')
-if (linked && !location.hash) history.replaceState(null, '', '/#/applications/' + encodeURIComponent(linked))
-// Fixed at load, so going back to an address without a hash returns to the same view.
-const home = views.includes(localStorage.view) ? localStorage.view : 'resume'
+if (location.search) history.replaceState(null, '', '/' + (location.hash || (linked ? '#/applications/' + encodeURIComponent(linked) : '')))
+// Decided once by `start`, so going back to an address without a hash returns to the same view.
+let home = null, remembering = false
 function parse() {
   const [view, detail = '', tab = ''] = location.hash.replace(/^#\/?/, '').split('/')
   return views.includes(view) ? { view, detail, tab } : { view: home, detail: '', tab: '' }
 }
 const route = createStore(parse())
-const remember = () => { localStorage.view = route.get().view === 'review' ? 'resume' : route.get().view }
-remember()
 function changed() {
   route.set(parse())
-  remember()
+  const { view } = route.get()
+  if (remembering) localStorage.view = view === 'review' ? 'resume' : view
+}
+// The first start with a profile opens Jobs, later ones the last view. Without a profile the first-run screen opens.
+export function start(profile) {
+  home = !profile ? 'resume' : views.includes(localStorage.view) ? localStorage.view : 'jobs'
+  remembering = profile
+  changed()
 }
 addEventListener('hashchange', changed)
 export const useRoute = () => useStore(route)
@@ -168,6 +169,15 @@ async function readStartups() {
     }
   } catch (error) { update({ yc: { error: error.message } }) }
 }
+
+// Roles found by an hourly refresh wait behind a button like any others. The key is from an older version.
+const hourly = createStore(localStorage.scan === 'true')
+export const useHourly = () => useStore(hourly)
+export function setHourly(on) {
+  localStorage.scan = on
+  hourly.set(on)
+}
+setInterval(() => { if (hourly.get()) refreshJobs() }, 3600000)
 
 let queued = false
 export async function refreshJobs(replace = false) {

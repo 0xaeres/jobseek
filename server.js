@@ -45,10 +45,9 @@ async function pdfResponse(res, r) {
 
 const READERS = {
   '/pdf.mjs': 'pdfjs-dist/build/pdf.min.mjs',
-  '/pdf.worker.mjs': 'pdfjs-dist/build/pdf.worker.min.mjs',
-  '/fflate.js': 'fflate/esm/browser.js'
+  '/pdf.worker.mjs': 'pdfjs-dist/build/pdf.worker.min.mjs'
 };
-const STATIC = { '/gmail.js': 'text/javascript; charset=utf-8', '/cv.js': 'text/javascript; charset=utf-8', '/studio.js': 'text/javascript; charset=utf-8', '/theme.css': 'text/css; charset=utf-8', '/portal.js': 'text/javascript; charset=utf-8', '/app.js': 'text/javascript; charset=utf-8', '/style.css': 'text/css; charset=utf-8' };
+const STATIC = { '/studio.js': 'text/javascript; charset=utf-8', '/theme.css': 'text/css; charset=utf-8' };
 
 const LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i;
 

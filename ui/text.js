@@ -18,6 +18,24 @@ export function companySlug(name) {
   return Object.keys(names).find(slug => names[slug].toLowerCase() === wanted) ?? name.trim()
 }
 
+// Boards write one place in several ways. This is for reading only; stored locations and matching keep the original.
+export function whereabouts(location = '') {
+  const places = []
+  const city = name => name.toLowerCase().replace('bangalore', 'bengaluru')
+  for (let place of location.split(/\s*;\s*|\s+\/\s+|(?<=\w{3})\/(?=\w{3})/)) {
+    place = place.trim().replace(/^IN-([A-Za-z ]+)(?:-[A-Z]+)?$/, '$1, India')
+    if (place === place.toLowerCase()) place = place.replace(/\b\p{L}/gu, letter => letter.toUpperCase())
+    const parts = place.split(/\s*,\s*/).filter((part, i, all) => part && part !== all[i - 1])
+    if (!parts.length) continue
+    // The same city with less detail, or with the state spelled another way.
+    const same = other => city(other[0]) === city(parts[0]) && (other.at(-1) === parts.at(-1) || !/^remote/i.test(parts[0]) && (other.length === 1 || parts.length === 1))
+    const at = places.findIndex(same)
+    if (at < 0) places.push(parts)
+    else if (parts.join().length > places[at].join().length) places[at] = parts
+  }
+  return places.map(parts => parts.join(', ')).join(' / ')
+}
+
 export const and = items => new Intl.ListFormat('en-GB').format(items)
 export const count = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`
 
