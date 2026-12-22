@@ -172,8 +172,8 @@ document.documentElement.classList.toggle('dark', (localStorage.theme || (matchM
 <dialog id="search">
   <div class="title"><h2>Jobs open to India</h2><button data-close>Close</button></div>
   <form id="filters">
-    <label>Ashby boards at AI startups<input required id="boards" value="sarvam, elevenlabs, deepgram"></label>
-    <label>Job title contains any of<input id="roles" value="engineer, developer, scientist, technical" placeholder="All roles"></label>
+    <label>Job boards<input id="boards" placeholder="ashby:sarvam, lever:cred, greenhouse:stripe"></label>
+    <label>Preferred title terms<input id="roles" maxlength="300" placeholder="All roles"></label>
     <button class="primary">Search</button>
     <label class="check"><input type="checkbox" id="auto">Refresh hourly while Jobseek is open</label>
   </form>

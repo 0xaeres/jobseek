@@ -1,8 +1,8 @@
 const library = $('#library'), builder = $('#builder'), search = $('#search');
 const value = id => $('#' + id).value.trim();
-async function request(path, data) {
+async function request(path, data, method = 'POST') {
   const r = await fetch(path, data === undefined ? {} : {
-    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data)
+    method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(data)
   });
   if (!r.ok) throw new Error(await msg(r));
   return r.json();
@@ -91,7 +91,7 @@ const accept = $('#accept'), generate = $('#generate'), error = $('#error');
 $('#provider').value = localStorage.provider || 'claude';
 $('#provider').onchange = () => { localStorage.provider = $('#import-provider').value = value('provider'); };
 $('#import-provider').value = value('provider');
-async function start(isJob, url = '') {
+async function start(isJob, url = '', posting = '') {
   if (!loaded) return setStatus('Load your resume first.', true);
   try {
     await flush();
@@ -103,7 +103,8 @@ async function start(isJob, url = '') {
     $('#posting').hidden = !isJob;
     $('#coach').hidden = isJob;
     $('#url').value = url;
-    $('#posting-text').value = $('#instruction').value = error.textContent = '';
+    $('#posting-text').value = posting;
+    $('#instruction').value = error.textContent = '';
     $('#review').hidden = accept.hidden = true;
     generate.textContent = isJob ? 'Draft application' : 'Review resume';
     accept.textContent = isJob ? 'Save application' : 'Apply selected edits';
@@ -216,31 +217,42 @@ accept.onclick = async () => {
   finally { accept.disabled = false; }
 };
 
-for (const id of ['boards','roles']) $('#' + id).value = localStorage[id] ?? value(id);
 $('#auto').checked = localStorage.scan === 'true';
 $('#auto').onchange = () => { localStorage.scan = $('#auto').checked; };
 let scan = 0;
-async function find() {
+async function find(saveFilters = false) {
   const id = ++scan;
   const found = $('#found');
   found.textContent = 'Checking public job boards…';
   $('#results').replaceChildren();
   try {
-    const { results, failed } = await request('/api/jobs', { boards: value('boards'), roles: value('roles') });
+    const prefs = saveFilters
+      ? await request('/api/preferences', { boards: value('boards'), roles: value('roles') }, 'PUT')
+      : await request('/api/preferences');
     if (id !== scan) return;
-    found.textContent = results.length + ' matches' + (failed.length ? ' · Could not load ' + failed.join(', ') : '');
+    $('#boards').value = prefs.boards.join(', ');
+    $('#roles').value = prefs.roles;
+    const { results, failed, hidden } = await request('/api/jobs', {});
+    if (id !== scan) return;
+    found.textContent = results.length + ' matches · ' + hidden + ' outside preferred roles' + (failed.length ? ' · Could not load ' + failed.join(', ') : '');
     $('#jobs').lastChild.textContent = 'Find jobs (' + results.length + ')';
     for (const job of results) $('#results').append(el('div', { className: 'result' },
       el('div', {}, el('a', { href: job.url, target: '_blank', rel: 'noreferrer' }, job.title),
-        el('small', {}, job.company + ' · ' + job.location)),
-      btn('Draft', () => { search.close(); start(true, job.url); })));
+        el('small', {}, [job.company, job.location, job.band, ...job.reasons].join(' · '))),
+      btn('Draft', async () => {
+        try {
+          const full = await request('/api/jobs/' + job.id);
+          if (id !== scan || !search.open) return;
+          search.close();
+          start(true, full.url, [full.company, full.title, full.location, full.description].join('\n').slice(0, 16000));
+        } catch (err) { if (id === scan) found.textContent = err.message; }
+      })));
   } catch (err) { if (id === scan) found.textContent = err.message; }
 }
 $('#jobs').onclick = () => { search.showModal(); find(); };
 $('#filters').onsubmit = e => {
   e.preventDefault();
-  for (const id of ['boards','roles']) localStorage[id] = value(id);
-  find();
+  find(true);
 };
 if ($('#auto').checked) find();
 setInterval(() => { if ($('#auto').checked) find(); }, 3600000);
