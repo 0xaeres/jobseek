@@ -40,7 +40,13 @@ export async function start({ app, dialog, BrowserWindow, shell }, port = 43127)
     if (choice === 1) event.preventDefault();
   });
   guard(window.webContents, origin, shell, dialog);
-  await window.loadURL(origin);
+  let quitting = false;
+  app.once('before-quit', () => { quitting = true; });
+  try { await window.loadURL(origin); }
+  catch (error) {
+    // Quitting during startup cancels the load, which is not a failure to report.
+    if (!quitting && !window.isDestroyed()) throw error;
+  }
 }
 
 function guard(contents, origin, shell, dialog) {

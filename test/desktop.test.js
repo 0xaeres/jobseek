@@ -321,3 +321,26 @@ test('running Jobseek blocks packaging', async t => {
   await assert.rejects(installApp(apps, assert.fail), /Quit Jobseek/);
   assert.deepEqual(fs.readdirSync(apps), []);
 });
+
+test('quitting during startup is not a failure, a real load error is', async t => {
+  async function open(quitFirst) {
+    const app = new EventEmitter();
+    app.requestSingleInstanceLock = () => true;
+    app.whenReady = async () => {};
+    t.after(() => app.emit('will-quit'));
+    class BrowserWindow extends EventEmitter {
+      webContents = Object.assign(new EventEmitter(), { setWindowOpenHandler() {} });
+      isDestroyed() { return false; }
+      async loadURL() {
+        if (quitFirst) app.emit('before-quit');
+        throw new Error('ERR_FAILED');
+      }
+    }
+    try { await start({ app, dialog: {}, BrowserWindow, shell: {} }, 0); }
+    finally {
+      app.emit('will-quit');
+    }
+  }
+  await open(true);
+  await assert.rejects(open(false), /ERR_FAILED/);
+});
