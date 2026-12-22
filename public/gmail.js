@@ -125,12 +125,13 @@ $('#compose').onclick = async () => {
     return;
   }
   // Open during the click so browsers allow the new tab while the draft saves.
-  const tab = window.open('about:blank', '_blank');
-  if (!tab) {
+  const desktop = navigator.userAgent.includes('Electron/');
+  const tab = desktop ? null : window.open('about:blank', '_blank');
+  if (!desktop && !tab) {
     mailError.textContent = 'Allow pop-ups for Jobseek to open Gmail.';
     return;
   }
-  tab.opener = null;
+  if (tab) tab.opener = null;
   try {
     updateEmail();
     const start = version;
@@ -138,9 +139,10 @@ $('#compose').onclick = async () => {
     await flush();
     const {url} = await request('/api/gmail/compose', draft);
     if (version !== start || view !== 'outreach') throw new Error('Draft changed. Open Gmail again.');
-    tab.location.replace(url);
+    if (desktop) window.open(url, '_blank', 'noopener');
+    else tab.location.replace(url);
   } catch (err) {
-    tab.close();
+    tab?.close();
     mailError.textContent = err.message;
   }
 };
