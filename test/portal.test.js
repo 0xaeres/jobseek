@@ -10,7 +10,7 @@ import { discover, eligible } from '../lib/jobs.js';
 
 const resume = JSON.parse(readFileSync('fixtures/resume.json'));
 const posting = 'Hiring a backend engineer in Delhi for our small AI startup building deployment infrastructure.';
-const reply = {
+const reply = {requirements:[],
   title: 'Engineer', company: 'Example', letter: 'Hello team,\n\nI build services.', outreach: 'Subject: Engineering\n\nHi team',
   edits: [{ field: 'basics.summary', text: 'I build services.' },
     { field: 'basics.name', text: 'Wrong' }, { field: '__proto__.bad', text: 'Wrong' },
