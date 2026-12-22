@@ -15,10 +15,10 @@ Open [Jobseek](http://127.0.0.1:3000). Run `npm test` to test this app independe
 ## Your first application
 
 1. Select **Import CV** or drop a PDF or DOCX (up to 10 MB) into the setup box. The browser extracts text locally. Review the text and choose a signed-in provider before selecting **Build resume**. Check the preview against your original before saving. PDFs must be unlocked, have selectable text and contain at most 20 pages. Scans need OCR first. Multi-column layouts and embedded links may need correction. Choose **Start from scratch** for manual entry without AI. Your profile is the contact section of the master resume. Use the pencil button to edit it. The master editor keeps text and JSON under **Other imports**.
-2. Choose **Ask builder** to revise text in existing sections. Add employers, dates, contact details and new entries manually. Use **New resume** for a blank file or a copy. Expand each section to edit it. All documents use one A4 format. The appearance button switches between light and dark and remembers your choice in this browser.
+2. Choose **Ask builder** to revise text in existing sections. Add employers, dates, contact details and new entries manually. Use **New resume** for a blank file or a copy. Expand each section to edit it. All documents use one A4 format. Change the appearance in the side rail or in **Settings**.
 3. **New application** always starts from the master, even inside a saved application. Paste a public job URL or use the description field if the page is blocked or rendered by JavaScript. Pasted text takes precedence. Link extraction uses the first 16,000 characters.
 4. Check each proposed edit and the two drafts. Answer any follow-up and choose **Revise** to request a fresh proposal. Each generation or revision calls the chosen CLI once. New numbers and acronyms can trigger warnings. These checks cannot establish truth. Cross-check the letter and email if you reject a resume edit.
-5. Save the application and reopen it from the top menu. Each copy has its own resume, posting, cover letter and outreach. Select **Cover letter** for its PDF. Select **Outreach** to edit a founder email and review it before sending.
+5. Save the application and reopen it from **Applications**. Each copy has its own resume, posting, cover letter and outreach. Select **Cover letter** for its PDF. Select **Outreach** to edit a founder email and review it before sending.
 
 ## Open a prefilled Gmail message
 
@@ -46,9 +46,9 @@ Files live under `data/` or `JOBSEEK_DATA`. Back up this directory for complete 
 
 ## Finding roles in India
 
-**Find jobs** reads public [Ashby job boards](https://developers.ashbyhq.com/docs/public-job-posting-api). Edit up to ten board names and comma-separated title terms. A board name is the first path component after jobs.ashbyhq.com. Clear the terms to see all roles. Listings cache for 15 minutes. Optional hourly refresh runs while the tab is open. Sleeping devices and browser throttling can delay it.
+**Jobs** ranks roles from public Greenhouse, Lever and Ashby boards and from YC company pages. The first visit asks what kind of employer you prefer. Change boards, locations and title terms in **Settings**. Listings cache for 15 minutes. **Find startups** asks the chosen assistant to search the web once and lists companies to check separately from confirmed roles. Press `?` in Jobs for the keyboard shortcuts.
 
-The starter list covers Sarvam, ElevenLabs and Deepgram. Explicit India locations and selected cities qualify. Remote APAC, Asia and worldwide matches carry a verification note. Check the posting for residency and employment restrictions. A location match cannot guarantee work authorization.
+Explicit India locations and selected cities qualify. Remote APAC, Asia and worldwide matches carry a verification note. Check the posting for residency and employment restrictions. A location match cannot guarantee work authorization.
 
 ## Outreach strategy
 

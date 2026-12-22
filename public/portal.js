@@ -1,4 +1,4 @@
-const library = $('#library'), builder = $('#builder'), search = $('#search');
+const library = $('#library'), builder = $('#builder');
 const value = id => $('#' + id).value.trim();
 async function request(path, data, method = 'POST') {
   const r = await fetch(path, data === undefined ? {} : {
@@ -13,7 +13,7 @@ async function flush() {
   await chain;
   if (unsaved) throw new Error('Save failed. Retry before switching documents.');
 }
-function go(id) { location.assign(id ? '/?resume=' + encodeURIComponent(id) : '/'); }
+function go(id) { location.assign(id ? '/?resume=' + encodeURIComponent(id) : '/#/resume'); }
 request('/api/variants').then(rows => {
   const labels = new Set();
   for (const row of rows) {
@@ -114,10 +114,10 @@ for (const b of document.querySelectorAll('[data-close]')) b.onclick = () => b.c
 let application, base, proposal, turn = 0;
 const accept = $('#accept'), generate = $('#generate'), error = $('#error');
 $('#provider').value = localStorage.provider || 'claude';
-$('#provider').onchange = () => { localStorage.provider = $('#import-provider').value = value('provider'); };
+$('#provider').onchange = () => { localStorage.provider = $('#import-provider').value = $('#email-provider').value = value('provider'); };
 $('#import-provider').value = value('provider');
 async function start(isJob, url = '', posting = '') {
-  if (!loaded) return setStatus('Load your resume first.', true);
+  if (!loaded || document.body.classList.contains('onboarding')) return setStatus('Create or load your resume first.', true);
   try {
     await flush();
     application = isJob;
@@ -137,6 +137,7 @@ async function start(isJob, url = '', posting = '') {
     $('#answer').value = '';
     builder.showModal();
     $(isJob ? '#url' : '#instruction').focus();
+    return true;
   } catch (e) { setStatus(e.message, true); }
 }
 $('#new').onclick = () => start(true);
@@ -245,46 +246,6 @@ accept.onclick = async () => {
   } catch (err) { error.textContent = err.message; }
   finally { accept.disabled = false; }
 };
-
-$('#auto').checked = localStorage.scan === 'true';
-$('#auto').onchange = () => { localStorage.scan = $('#auto').checked; };
-let scan = 0;
-async function find(saveFilters = false) {
-  const id = ++scan;
-  const found = $('#found');
-  found.textContent = 'Checking public job boards…';
-  $('#results').replaceChildren();
-  try {
-    const prefs = saveFilters
-      ? await request('/api/preferences', { boards: value('boards'), roles: value('roles') }, 'PUT')
-      : await request('/api/preferences');
-    if (id !== scan) return;
-    $('#boards').value = prefs.boards.join(', ');
-    $('#roles').value = prefs.roles;
-    const { results, failed, hidden } = await request('/api/jobs', {});
-    if (id !== scan) return;
-    found.textContent = results.length + ' matches · ' + hidden + ' outside preferred roles' + (failed.length ? ' · Could not load ' + failed.join(', ') : '');
-    $('#jobs').lastChild.textContent = 'Find jobs (' + results.length + ')';
-    for (const job of results) $('#results').append(el('div', { className: 'result' },
-      el('div', {}, el('a', { href: job.url, target: '_blank', rel: 'noreferrer' }, job.title),
-        el('small', {}, [job.company, job.location, job.band, ...job.reasons].join(' · '))),
-      btn('Draft', async () => {
-        try {
-          const full = await request('/api/jobs/' + job.id);
-          if (id !== scan || !search.open) return;
-          search.close();
-          start(true, full.url, [full.company, full.title, full.location, full.description].join('\n').slice(0, 16000));
-        } catch (err) { if (id === scan) found.textContent = err.message; }
-      })));
-  } catch (err) { if (id === scan) found.textContent = err.message; }
-}
-$('#jobs').onclick = () => { search.showModal(); find(); };
-$('#filters').onsubmit = e => {
-  e.preventDefault();
-  find(true);
-};
-if ($('#auto').checked) find();
-setInterval(() => { if ($('#auto').checked) find(); }, 3600000);
 
 const cvDialog = $('#cv-dialog'), cvNext = $('#cv-next'), cvStatus = $('#cv-status');
 let cvDraft, cvRun = 0;

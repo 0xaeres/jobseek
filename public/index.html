@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Jobseek · Resume studio</title>
+<title>Jobseek</title>
 <script>
 document.documentElement.classList.toggle('dark', (localStorage.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark');
 </script>
@@ -11,13 +11,12 @@ document.documentElement.classList.toggle('dark', (localStorage.theme || (matchM
 <link rel="stylesheet" href="/style.css">
 </head>
 <body class="loading">
+<div id="app"></div>
+<div id="resume-view">
 <header class="toolbar">
-  <h1><svg width="26" height="30" viewBox="0 0 26 30" aria-hidden="true"><path fill="currentColor" d="M1 1h23v17a11 11 0 0 1-22 0h6a5 5 0 0 0 10 0V7H1z"/><path stroke="currentColor" stroke-width="4" d="M1 12h12"/></svg>Jobseek</h1>
   <select id="library" aria-label="Open resume"><option value="">Master resume</option></select>
   <span id="status" role="status"></span>
-  <button id="jobs">Find jobs</button>
   <button id="new" class="primary"><svg width="16" height="16" aria-hidden="true"><path d="M8 2v12M2 8h12" stroke="currentColor" stroke-width="1.6"/></svg>New application</button>
-  <div id="theme"></div>
 </header>
 <div id="setup" hidden></div>
 <main>
@@ -82,6 +81,7 @@ document.documentElement.classList.toggle('dark', (localStorage.theme || (matchM
 </div>
 </main>
 <button class="primary" id="mobile">Preview</button>
+</div>
 <dialog id="gmail-setup" aria-labelledby="gmail-title">
   <div class="title"><h2 id="gmail-title">Gmail settings</h2><button data-close>Close</button></div>
   <p>Choose <strong>Open in Gmail</strong> in a saved application’s Outreach tab to open a prefilled email without setup.</p>
@@ -172,17 +172,6 @@ document.documentElement.classList.toggle('dark', (localStorage.theme || (matchM
     <p id="error" role="alert"></p>
     <footer><button type="button" data-close>Cancel</button><button id="generate" class="primary">Generate</button><button type="button" id="accept" hidden class="primary">Save application</button></footer>
   </form>
-</dialog>
-<dialog id="search">
-  <div class="title"><h2>Jobs open to India</h2><button data-close>Close</button></div>
-  <form id="filters">
-    <label>Job boards<input id="boards" placeholder="ashby:sarvam, lever:cred, greenhouse:stripe"></label>
-    <label>Preferred title terms<input id="roles" maxlength="300" placeholder="All roles"></label>
-    <button class="primary">Search</button>
-    <label class="check"><input type="checkbox" id="auto">Refresh hourly while Jobseek is open</label>
-  </form>
-  <p id="found" role="status"></p>
-  <div id="results"></div>
 </dialog>
 <script src="/studio.js"></script>
 <script src="/app.js"></script>

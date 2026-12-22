@@ -1,23 +1,14 @@
 import { useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { flushSync } from 'react-dom'
+import { App } from './app'
 import { Upload, ArrowRight, Award, BriefcaseBusiness, FileText, FolderOpen, GraduationCap,
-  Moon, Sun, UserRound, Wrench, PencilLine, FileDown, Sparkles, Search } from 'lucide-react'
+  UserRound, Wrench, PencilLine, FileDown, Sparkles } from 'lucide-react'
 import { Button } from './components/button'
 import { Input } from './components/input'
 import { FieldGroup, Field, FieldLabel } from './components/field'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from './components/card'
 import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from './components/accordion'
-
-function Theme() {
-  const [dark, setDark] = useState(document.documentElement.classList.contains('dark'))
-  const title = dark ? 'Switch to light mode' : 'Switch to dark mode'
-  return <Button variant="outline" size="icon" title={title} aria-label={title} onClick={() => {
-    document.documentElement.classList.toggle('dark', !dark)
-    localStorage.theme = dark ? 'light' : 'dark'
-    setDark(!dark)
-  }}>{dark ? <Sun/> : <Moon/>}</Button>
-}
 
 function Profile({ basics, create }) {
   const [manual, setManual] = useState(false)
@@ -123,8 +114,8 @@ function Editor({ content, basics }) {
 
 const form = createRoot(document.getElementById('form'))
 const setup = createRoot(document.getElementById('setup'))
-const theme = createRoot(document.getElementById('theme'))
-theme.render(<Theme/>)
+// The editor scripts that load next expect their markup to be in place.
+flushSync(() => createRoot(document.getElementById('app')).render(<App/>))
 window.studio = {
   setup(basics, create) { setup.render(<Profile basics={basics} create={create}/>) },
   edit(content, basics) {
@@ -132,7 +123,7 @@ window.studio = {
     flushSync(() => form.render(<Editor content={content} basics={basics}/>))
   }
 }
-for (const [id, Icon] of [['pdf',FileDown],['ask',Sparkles],['jobs',Search]]) {
+for (const [id, Icon] of [['pdf',FileDown],['ask',Sparkles]]) {
   const slot = document.createElement('span')
   document.getElementById(id).prepend(slot)
   createRoot(slot).render(<Icon size={16}/>)

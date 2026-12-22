@@ -1,10 +1,16 @@
 # Jobseek
 
 ## Platform
-Local web app for one tech candidate. Node, browser JavaScript and Playwright. Files are stored locally. A confirmed Gmail send shares the reviewed email and application PDF with Google and the chosen recipient. Explicit AI requests use the user's Claude Code or Codex login and send the relevant text to that provider.
+Local web app and Mac desktop app for one tech candidate. Node, browser JavaScript and Playwright. Files are stored locally. A confirmed Gmail send shares the reviewed email and application PDF with Google and the chosen recipient. Explicit AI requests use the user's Claude Code or Codex login and send the relevant text to that provider.
 
 ## Workflow
 Maintain a master resume by hand or through reviewed AI edits. Use one single-column A4 format based on the supplied FDE resume. A named master doubles as the local profile. Turn a posting into a separate editable resume, cover letter and optional founder or hiring manager message. Ask for missing evidence. Minimize model calls.
 
 ## Search
-Prioritize AI startups hiring in India, including hybrid, on-site and remote jobs open to India. Surface geographic uncertainty. Keep outreach in draft until the candidate chooses to send it.
+Prioritize AI startups hiring in India, including hybrid, on-site and remote jobs open to India. Surface geographic uncertainty. Ranking is local and explained in sentences, never as a hiring probability. The candidate can ask one assistant to check their fit for a role or to look for startups. Companies found that way without a confirmed role are shown apart from jobs.
+
+## Applications
+Each saved application has a status and an optional follow-up date. Marking one as applied suggests a follow-up in seven days. Keep outreach in draft until the candidate chooses to send it.
+
+## Skill insights
+Compare the master resume with stored postings and say what to do about each gap: check the wording, add evidence, or learn. Never add a skill to the resume.
