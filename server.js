@@ -4,6 +4,7 @@ import { delivery, gmailCompose, writeOutreach } from './lib/outreach.js';
 import { build } from './lib/builder.js';
 import { assessListing, getListing, listings, updateListing } from './lib/listings.js';
 import { preferences, savePreferences, search, storedJobs } from './lib/jobs.js';
+import { runDiscovery, leads } from './lib/discover.js';
 import { renderLetter } from './lib/render.js';
 import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
@@ -98,6 +99,8 @@ const server = createServer(async (req, res) => {
       const report = insights(listings(), read(), preferences());
       return json(res, 200, req.method === 'GET' ? report : await studyPlan(report, read(), await body(req)));
     }
+    if (pathname === '/api/discover' && req.method === 'POST') return json(res, 200, await runDiscovery(await body(req), read()));
+    if (pathname === '/api/leads' && req.method === 'GET') return json(res, 200, leads());
     const job = /^\/api\/jobs\/([a-f0-9]+)(\/assess)?$/.exec(pathname);
     if (job && !job[2] && req.method === 'GET') return json(res, 200, getListing(job[1]));
     if (job?.[2] && req.method === 'POST')
