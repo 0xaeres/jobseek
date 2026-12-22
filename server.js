@@ -1,5 +1,6 @@
 import { gmailConnection } from './lib/gmail.js';
 import { delivery, gmailCompose, writeOutreach } from './lib/outreach.js';
+import { research } from './lib/research.js';
 import { build } from './lib/builder.js';
 import { discover } from './lib/jobs.js';
 import { renderLetter } from './lib/render.js';
@@ -87,6 +88,7 @@ const server = createServer(async (req, res) => {
       return send(res, 200, 'text/javascript', readFileSync(new URL('./node_modules/' + READERS[pathname], import.meta.url)));
     if (pathname === '/api/import-preview' && req.method === 'POST')
       return send(res, 200, 'text/html; charset=utf-8', render(validate(await body(req))));
+    if (pathname === '/api/research' && req.method === 'POST') return json(res, 200, await research(await body(req)));
     if (pathname === '/api/build' && req.method === 'POST') return json(res, 200, await build(await body(req)));
     if (pathname === '/api/jobs' && req.method === 'POST') return json(res, 200, await discover((await body(req)) ?? {}));
     const doc = /^\/api\/variants\/([a-z0-9-]+)\/(documents|letter\.pdf|letter)$/.exec(pathname);

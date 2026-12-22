@@ -39,19 +39,23 @@ document.documentElement.classList.toggle('dark', (localStorage.theme || (matchM
   <div id="form"></div>
   <div id="writing" hidden>
     <div hidden id="mail-fields">
-      <div class="title"><h3>Founder outreach</h3></div>
+      <div class="title"><h3>Outreach</h3></div>
       <p id="receipt" role="status"></p>
       <label>To<input id="recipient" type="email" maxlength="254" placeholder="Verified work email" autocomplete="off"></label>
       <label>First name<input id="founder" maxlength="80" placeholder="Optional"></label>
       <label>What caught your attention?<textarea id="angle" maxlength="1500" rows="3" placeholder="A product decision, recent launch or detail from the listing"></textarea></label>
       <div class="row">
         <select id="email-provider" aria-label="Email writer"><option value="claude">Claude Code</option><option value="codex">Codex</option></select>
-        <button id="personalize">Draft for founder</button>
+        <button id="personalize">Draft email</button>
       </div>
       <small>The writer uses the posting, resume, first name and note. Verify the address yourself.</small>
+      <button id="research">Research company and contacts</button>
+      <div id="contacts"></div>
+      <label>Opening fact<select id="finding"></select></label>
       <label>Subject<input id="subject" maxlength="180"></label>
     </div>
     <label><span id="doc-name"></span><textarea id="document" rows="19"></textarea></label>
+    <div id="claim-warnings" role="status"></div>
     <div class="row" id="draft-actions">
       <button class="primary" id="compose" hidden>Open in Gmail</button>
       <button id="resume-download" hidden>Download resume PDF</button>

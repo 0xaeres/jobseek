@@ -56,8 +56,33 @@ $('#mobile').onclick = () => {
 };
 $('#tabs').hidden = $('#delete').hidden = !slug;
 $('#cv-btn').hidden = $('#advanced').hidden = !!slug;
+function showWarnings() {
+  const flagged = (meta.claims || []).filter(c => c.document === view && c.warning);
+  const panel = $('#claim-warnings');
+  panel.replaceChildren(...flagged.map(c => el('p',{className:'bad'},c.text + ' — ' + c.warning)));
+  if (!flagged.length) return;
+  const button = el('button',{},'Confirm flagged claims');
+  panel.append(button);
+  button.onclick = async () => {
+    if (unsaved) return setStatus('Wait for your changes to save.',true);
+    if (!confirm('Have you checked every flagged claim in this draft against your records?')) return;
+    button.disabled = true;
+    try {
+      const v = version;
+      const r = await put({body:JSON.stringify({...JSON.parse(payload()),confirmClaims:view})});
+      if (!r.ok) throw new Error(await msg(r));
+      const saved = await request(endpoint);
+      if (v === version) {
+        meta.claims = saved.meta.claims;
+        showWarnings();
+      }
+    } catch (err) { setStatus(err.message,true); }
+    finally { button.disabled = false; }
+  };
+}
 function showDocument(key) {
   view = key;
+  showWarnings();
   for (const button of document.querySelectorAll('[data-view]')) button.setAttribute('aria-pressed', button.dataset.view === key);
   formEl.hidden = key !== 'resume';
   $('#writing').hidden = !formEl.hidden;
@@ -129,6 +154,7 @@ function review(data) {
     }
     return el('details', { className: 'finding', open: index === 0 }, el('summary', {}, label), el('blockquote', {}, source), evidenceList, el('p', {}, reason));
   }));
+  $('#findings').prepend(...data.requirements.map(r=>el('p',{},r.requirement + ' — ' + (r.gap ? 'Gap' : r.quote))));
   $('#selection').textContent = data.edits.length
     ? 'Select changes to keep. Check flagged claims against your own records.'
     : 'No text changes proposed.';
@@ -160,7 +186,7 @@ $('#request').onsubmit = async e => {
   generate.disabled = accept.disabled = true;
   generate.textContent = 'Drafting…';
   try {
-    const answers = [...(proposal?.answers || [])];
+    const answers = [...(proposal?.answers || (!application && meta.answers) || [])];
     if (proposal?.question && value('answer')) answers.push({ question: proposal.question, answer: value('answer') });
     const data = await request('/api/build', {
       provider: value('provider'), resume: base, application,
@@ -170,12 +196,13 @@ $('#request').onsubmit = async e => {
       outreach: proposal ? value('outreach') : application ? '' : meta.outreach
     });
     if (current === turn) {
+      data.generated = ['letter','outreach'].filter(key=>data[key]);
       if (proposal && !application) {
         data.letter ||= value('letter');
         data.outreach ||= value('outreach');
       }
       $('#answer').value = '';
-      review({ ...data, answers });
+      review(data);
     }
   } catch (err) {
     if (current === turn) { error.textContent = err.message; generate.textContent = 'Try again'; }
@@ -184,6 +211,8 @@ $('#request').onsubmit = async e => {
 accept.onclick = async () => {
   const next = structuredClone(base);
   const boxes = $('#changes').querySelectorAll('input');
+  const edits = proposal.edits.map(({field,before,after},i)=>({field,before,after,decision:boxes[i].checked ? 'accepted' : 'rejected'}));
+  const evidence = {edits,answers:proposal.answers,requirements:proposal.requirements,generated:proposal.generated};
   proposal.edits.forEach(({ field, before, after, bold }, i) => {
     if (!boxes[i].checked) return;
     const keys = field.split('.');
@@ -203,13 +232,13 @@ accept.onclick = async () => {
     if (application) {
       if (!value('letter')) throw new Error('Add a cover letter or answer the question and choose Revise.');
       const result = await request('/api/variants', {
-        resume: next, title: value('role') || 'Application', company: value('company'),
+        ...evidence, resume: next, title: value('role') || 'Application', company: value('company'),
         letter: value('letter'), outreach: value('outreach'), jobText: proposal.jobText, jobUrl: value('url')
       });
       go(result.slug);
     } else {
       resume = next;
-      if (slug) Object.assign(meta, { letter: value('letter'), outreach: value('outreach') });
+      if (slug) Object.assign(meta, { pending:evidence, letter: value('letter'), outreach: value('outreach') });
       render(); showDocument(view); schedule(0); builder.close();
     }
   } catch (err) { error.textContent = err.message; }

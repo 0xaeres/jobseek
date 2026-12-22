@@ -20,7 +20,7 @@ const suggestion = {
 };
 
 test('general review takes no instruction, asks one question and passes answers separately', async () => withFake('reply', async dir => {
-  const reply = {edits:[{...suggestion, contribution:team, measure:'40%'}],
+  const reply = {requirements:[],edits:[{...suggestion, contribution:team, measure:'40%'}],
     question:'Which component did you build?', company:'',title:'',letter:'',outreach:''};
   writeFileSync(join(dir,'reply.json'), JSON.stringify(reply));
   const first = await build({resume,provider:'claude'});
