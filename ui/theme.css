@@ -1,16 +1,115 @@
 @import "tailwindcss" source("./");
 @custom-variant dark (&:where(.dark, .dark *));
+
+/* The only place colours are defined. */
+:root {
+  color-scheme: light;
+  --background: oklch(0.992 0.003 255);
+  --rail: oklch(0.965 0.006 258);
+  --surface: oklch(1 0 0);
+  --ink: oklch(0.23 0.03 262);
+  --muted: oklch(0.47 0.025 260);
+  --line: oklch(0.905 0.009 258);
+  --control: oklch(0.80 0.015 258);
+  --accent: oklch(0.50 0.19 260);
+  --hover: oklch(0.43 0.18 260);
+  --on-accent: oklch(0.99 0.005 260);
+  --wash: oklch(0.95 0.025 260);
+  --good: oklch(0.45 0.11 155);
+  --caution: oklch(0.48 0.10 70);
+  --bad: oklch(0.50 0.18 27);
+  --tint: oklch(0.23 0.03 262 / 6%);
+  --shadow: oklch(0.23 0.03 262 / 9%);
+  --scrim: oklch(0.23 0.03 262 / 32%);
+  /* The resume prints on white in both modes. */
+  --sheet: oklch(1 0 0);
+}
+:root.dark {
+  color-scheme: dark;
+  --background: oklch(0.19 0.022 262);
+  --rail: oklch(0.16 0.02 262);
+  --surface: oklch(0.225 0.024 262);
+  --ink: oklch(0.94 0.008 258);
+  --muted: oklch(0.73 0.02 258);
+  --line: oklch(0.30 0.02 262);
+  --control: oklch(0.42 0.025 262);
+  --accent: oklch(0.72 0.14 258);
+  --hover: oklch(0.79 0.11 258);
+  --on-accent: oklch(0.17 0.03 262);
+  --wash: oklch(0.28 0.06 260);
+  --good: oklch(0.78 0.13 155);
+  --caution: oklch(0.80 0.11 75);
+  --bad: oklch(0.76 0.13 25);
+  --tint: oklch(0.94 0.008 258 / 8%);
+  --shadow: oklch(0 0 0 / 30%);
+  --scrim: oklch(0 0 0 / 55%);
+}
+
 @theme inline {
   --color-background: var(--background);
+  --color-rail: var(--rail);
   --color-foreground: var(--ink);
   --color-card: var(--surface);
   --color-card-foreground: var(--ink);
-  --color-muted: var(--wash);
+  --color-muted: var(--tint);
   --color-muted-foreground: var(--muted);
   --color-primary: var(--accent);
+  --color-primary-hover: var(--hover);
   --color-primary-foreground: var(--on-accent);
+  --color-wash: var(--wash);
   --color-input: var(--control);
   --color-border: var(--line);
   --color-ring: var(--accent);
+  --color-good: var(--good);
+  --color-caution: var(--caution);
   --color-destructive: var(--bad);
+  --color-scrim: var(--scrim);
+  --breakpoint-rail: 56.25rem;
+  --text-xs: 0.75rem;
+  --text-sm: 0.8125rem;
+  --text-base: 0.875rem;
+  --text-lg: 1rem;
+  --text-xl: 1.1875rem;
+  --text-2xl: 1.4375rem;
+  --radius-sm: 6px;
+  --radius-md: 6px;
+  --radius-lg: 6px;
+  --radius-xl: 10px;
+  --shadow-float: 0 8px 28px var(--shadow), 0 1px 3px var(--shadow);
+  --default-transition-duration: 160ms;
+  --default-transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@layer base {
+  * { border-color: var(--line); scrollbar-color: var(--control) transparent; scrollbar-width: thin; }
+  body {
+    font: 0.875rem/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    color: var(--ink);
+    background: var(--background);
+    accent-color: var(--accent);
+    caret-color: var(--accent);
+  }
+  button:not(:disabled), summary, select, label:has(input) { cursor: pointer; }
+}
+::selection { background: var(--accent); color: var(--on-accent); }
+::placeholder { color: var(--muted); opacity: 1; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+@utility link {
+  color: var(--accent);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in oklch, var(--accent) 40%, transparent);
+  text-underline-offset: 3px;
+  &:hover { text-decoration-color: currentColor; }
+}
+/* Rows off screen skip layout and paint, which keeps several hundred of them fast. */
+@utility lazy-row { content-visibility: auto; contain-intrinsic-size: auto 62px; }
+
+/* Where a dragged row would land. */
+[data-drop]::after { content: ""; position: absolute; inset-inline: 0; top: -1px; height: 2px; background: var(--accent); }
+[data-drop=after]::after { top: auto; bottom: -1px; }
+/* Beside the posting the score table always shows. Above it, on narrow windows, it starts closed. */
+@container (width >= 760px) { .score::details-content { content-visibility: visible; } }
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }

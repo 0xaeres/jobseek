@@ -39,9 +39,11 @@ test('preview contains name, every section heading, every bullet', async () => {
   for (const b of [...fixture.work[0].highlights, ...fixture.projects[0].highlights]) assert.ok(html.includes(b), b);
 });
 
-test('GET / serves shell with iframe to /preview', async () => {
+test('GET / serves the app shell and nothing of the old screens', async () => {
   const html = await (await fetch(`${base}/`)).text();
-  assert.match(html, /<iframe[^>]+src="\/preview"/);
+  assert.match(html, /<div id="app"><\/div>/);
+  assert.deepEqual([...html.matchAll(/(?:src|href)="([^"]+)"/g)].map(m => m[1]), ['/theme.css', '/studio.js']);
+  assert.doesNotMatch(html, /<dialog|<iframe|<form/);
 });
 
 test('empty resume renders without sections or throwing', () => {

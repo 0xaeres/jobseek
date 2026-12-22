@@ -9,7 +9,7 @@
     "desktop:install": "npm run build && node desktop/install.js",
     "start": "node server.js",
     "test": "node --test \"test/**/*.test.js\"",
-    "build": "esbuild ui/studio.jsx --bundle --minify --jsx=automatic --outfile=public/studio.js && tailwindcss -i ui/theme.css -o public/theme.css --minify",
+    "build": "esbuild ui/studio.jsx --bundle --minify --jsx=automatic --external:/pdf.mjs --format=esm --outfile=public/studio.js && tailwindcss -i ui/theme.css -o public/theme.css --minify",
     "prestart": "npm run build",
     "pretest": "npm run build"
   },
