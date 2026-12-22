@@ -1,7 +1,8 @@
 import { gmailConnection } from './lib/gmail.js';
+import { insights, studyPlan } from './lib/insights.js';
 import { delivery, gmailCompose, writeOutreach } from './lib/outreach.js';
 import { build } from './lib/builder.js';
-import { assessListing, getListing, updateListing } from './lib/listings.js';
+import { assessListing, getListing, listings, updateListing } from './lib/listings.js';
 import { preferences, savePreferences, search, storedJobs } from './lib/jobs.js';
 import { renderLetter } from './lib/render.js';
 import { createServer } from 'node:http';
@@ -93,6 +94,10 @@ const server = createServer(async (req, res) => {
     if (pathname === '/api/preferences' && req.method === 'PUT') return json(res, 200, savePreferences(await body(req)));
     if (pathname === '/api/jobs' && req.method === 'POST') return json(res, 200, await search(await body(req), read()));
     if (pathname === '/api/jobs' && req.method === 'GET') return json(res, 200, storedJobs(read()));
+    if (pathname === '/api/insights' && (req.method === 'GET' || req.method === 'POST')) {
+      const report = insights(listings(), read(), preferences());
+      return json(res, 200, req.method === 'GET' ? report : await studyPlan(report, read(), await body(req)));
+    }
     const job = /^\/api\/jobs\/([a-f0-9]+)(\/assess)?$/.exec(pathname);
     if (job && !job[2] && req.method === 'GET') return json(res, 200, getListing(job[1]));
     if (job?.[2] && req.method === 'POST')
