@@ -459,7 +459,7 @@ test('Gmail setup, review, cancellation and explicit send with simulated Google 
   assert.equal(sends,1);
 });
 
-test('Open in Gmail uses current fields without OAuth, sending or a receipt', async () => {
+test('Confirm flagged claims before opening Gmail without OAuth, sending or a receipt', async () => {
   const body = JSON.stringify({title:'Engineer',company:'Compose',resume:fixture});
   const {slug} = await (await api('/api/variants',{method:'POST',body})).json();
   page = await browser.newPage();
@@ -480,6 +480,12 @@ test('Open in Gmail uses current fields without OAuth, sending or a receipt', as
   await page.fill('#recipient',to);
   await page.fill('#subject',su);
   await page.fill('#document',text);
+  const confirmButton = page.getByRole('button',{name:'Confirm flagged claims'});
+  await confirmButton.waitFor();
+  assert.match(await page.innerText('#claim-warnings'),/Link missing from resume/);
+  confirmWith([]);
+  await confirmButton.click();
+  await confirmButton.waitFor({state:'detached'});
   const popup = page.waitForEvent('popup');
   await page.click('#compose');
   const gmail = await popup;

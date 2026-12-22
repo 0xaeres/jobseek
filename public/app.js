@@ -24,7 +24,7 @@ function schedule(ms = 300) {
   clearTimeout(timer);
   timer = setTimeout(save, ms);
 }
-const payload = () => { resume.basics ??= {}; resume.basics.name ??= ''; return JSON.stringify(slug ? { resume, letter: meta.letter, outreach: meta.outreach, recipient: meta.recipient, founder: meta.founder, angle: meta.angle, jobUrl: meta.jobUrl } : resume, clean); };
+const payload = () => { resume.basics ??= {}; resume.basics.name ??= ''; return JSON.stringify(slug ? { resume, ...meta.pending, findings:meta.findings, chosenFinding:meta.chosenFinding, letter: meta.letter, outreach: meta.outreach, recipient: meta.recipient, founder: meta.founder, angle: meta.angle, jobUrl: meta.jobUrl } : resume, clean); };
 const put = (opts) => fetch(slug ? endpoint + '/documents' : endpoint, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: payload(), ...opts });
 function save() {
   chain = chain.then(async () => {
@@ -32,6 +32,13 @@ function save() {
     try {
       const r = await put();
       if (!r.ok) throw new Error(await msg(r));
+      if (slug && v === version) {
+        const saved = await request(endpoint);
+        if (v === version) {
+          meta = saved.meta;
+          showWarnings();
+        }
+      }
       if (v === version) { unsaved = false; setStatus('Saved'); }
       refreshPreview();
     } catch (e) {

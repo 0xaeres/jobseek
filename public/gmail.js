@@ -71,10 +71,34 @@ window.addEventListener('focus', () => {
 function showReceipt(receipt) {
   $('#receipt').textContent = receipt ? 'Sent to ' + receipt.to + ' on ' + new Date(receipt.at).toLocaleString() : '';
 }
+function showResearch() {
+  const {facts = [],people = []} = meta.findings || {};
+  $('#contacts').replaceChildren(...people.map(p=>el('p',{},[p.name,p.role,p.email,p.emailSource,p.source,p.date].filter(Boolean).join(' · '))));
+  $('#finding').replaceChildren(el('option',{value:''},'Use posting or note'),
+    ...facts.map((f,i)=>el('option',{value:String(i)},[f.fact,f.source,f.date].join(' · '))));
+  $('#finding').value = meta.chosenFinding ?? '';
+}
+$('#finding').onchange = e=>{
+  meta.chosenFinding = e.target.value === '' ? null : Number(e.target.value);
+  schedule();
+};
+$('#research').onclick = async e=>{
+  const button = e.currentTarget;
+  button.disabled = true;
+  mailError.textContent = '';
+  try {
+    meta.findings = await request('/api/research',{company:meta.company,role:meta.title,jobText:meta.jobText,provider:value('email-provider')});
+    meta.chosenFinding = null;
+    showResearch();
+    schedule();
+  } catch (err) { mailError.textContent = err.message; }
+  finally { button.disabled = false; }
+};
 function openOutreach() {
+  showResearch();
   const text = meta.outreach || '';
   const first = /^Subject:[ \t]*([^\r\n]*)\r?\n/i.exec(text);
-  $('#subject').value = first ? first[1] : 'Quick intro — ' + (resume.basics?.name || '');
+  $('#subject').value = first ? first[1] : '';
   $('#document').value = first ? text.slice(first[0].length).trimStart() : text;
   for (const key of ['recipient','founder','angle']) $('#' + key).value = meta[key] || '';
   $('#email-provider').value = value('provider');
@@ -101,14 +125,17 @@ $('#personalize').onclick = async e => {
   try {
     await flush();
     const start = version;
-    const {outreach} = await request('/api/gmail/draft',{slug,provider:value('email-provider')});
+    const {outreach,claims} = await request('/api/gmail/draft',{slug,provider:value('email-provider')});
     if (view !== 'outreach' || start !== version) throw new Error('Draft changed while writing. Kept your edits.');
     if (value('document') && !confirm(outreach + '\n\nReplace the current email with this draft?')) return;
     meta.outreach = outreach;
+    meta.pending = {generated:['outreach']};
+    meta.claims = [...(meta.claims || []).filter(c => c.document !== 'outreach'), ...claims];
+    showWarnings();
     openOutreach();
     schedule();
   } catch (err) { mailError.textContent = err.message; }
-  finally { button.disabled = false; button.textContent = 'Draft for founder'; }
+  finally { button.disabled = false; button.textContent = 'Draft email'; }
 };
 $('#resume-download').onclick = async () => {
   try { await flush(); $('#pdf').click(); }
@@ -125,12 +152,13 @@ $('#compose').onclick = async () => {
     return;
   }
   // Open during the click so browsers allow the new tab while the draft saves.
-  const tab = window.open('about:blank', '_blank');
-  if (!tab) {
+  const desktop = navigator.userAgent.includes('Electron/');
+  const tab = desktop ? null : window.open('about:blank', '_blank');
+  if (!desktop && !tab) {
     mailError.textContent = 'Allow pop-ups for Jobseek to open Gmail.';
     return;
   }
-  tab.opener = null;
+  if (tab) tab.opener = null;
   try {
     updateEmail();
     const start = version;
@@ -138,9 +166,10 @@ $('#compose').onclick = async () => {
     await flush();
     const {url} = await request('/api/gmail/compose', draft);
     if (version !== start || view !== 'outreach') throw new Error('Draft changed. Open Gmail again.');
-    tab.location.replace(url);
+    if (desktop) window.open(url, '_blank', 'noopener');
+    else tab.location.replace(url);
   } catch (err) {
-    tab.close();
+    tab?.close();
     mailError.textContent = err.message;
   }
 };

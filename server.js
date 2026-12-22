@@ -1,7 +1,11 @@
 import { gmailConnection } from './lib/gmail.js';
+import { insights, studyPlan } from './lib/insights.js';
 import { delivery, gmailCompose, writeOutreach } from './lib/outreach.js';
+import { research } from './lib/research.js';
 import { build } from './lib/builder.js';
-import { discover } from './lib/jobs.js';
+import { assessListing, getListing, listings, updateListing } from './lib/listings.js';
+import { preferences, savePreferences, search, storedJobs } from './lib/jobs.js';
+import { runDiscovery, leads } from './lib/discover.js';
 import { renderLetter } from './lib/render.js';
 import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
@@ -87,8 +91,23 @@ const server = createServer(async (req, res) => {
       return send(res, 200, 'text/javascript', readFileSync(new URL('./node_modules/' + READERS[pathname], import.meta.url)));
     if (pathname === '/api/import-preview' && req.method === 'POST')
       return send(res, 200, 'text/html; charset=utf-8', render(validate(await body(req))));
+    if (pathname === '/api/research' && req.method === 'POST') return json(res, 200, await research(await body(req)));
     if (pathname === '/api/build' && req.method === 'POST') return json(res, 200, await build(await body(req)));
-    if (pathname === '/api/jobs' && req.method === 'POST') return json(res, 200, await discover((await body(req)) ?? {}));
+    if (pathname === '/api/preferences' && req.method === 'GET') return json(res, 200, preferences());
+    if (pathname === '/api/preferences' && req.method === 'PUT') return json(res, 200, savePreferences(await body(req)));
+    if (pathname === '/api/jobs' && req.method === 'POST') return json(res, 200, await search(await body(req), read()));
+    if (pathname === '/api/jobs' && req.method === 'GET') return json(res, 200, storedJobs(read()));
+    if (pathname === '/api/insights' && (req.method === 'GET' || req.method === 'POST')) {
+      const report = insights(listings(), read(), preferences());
+      return json(res, 200, req.method === 'GET' ? report : await studyPlan(report, read(), await body(req)));
+    }
+    if (pathname === '/api/discover' && req.method === 'POST') return json(res, 200, await runDiscovery(await body(req), read()));
+    if (pathname === '/api/leads' && req.method === 'GET') return json(res, 200, leads());
+    const job = /^\/api\/jobs\/([a-f0-9]+)(\/assess)?$/.exec(pathname);
+    if (job && !job[2] && req.method === 'GET') return json(res, 200, getListing(job[1]));
+    if (job?.[2] && req.method === 'POST')
+      return json(res, 200, await assessListing(job[1], read(), (await body(req))?.provider));
+    if (job && !job[2] && req.method === 'PUT') return json(res, 200, updateListing(job[1], await body(req)));
     const doc = /^\/api\/variants\/([a-z0-9-]+)\/(documents|letter\.pdf|letter)$/.exec(pathname);
     if (doc && doc[2] === 'documents' && req.method === 'PUT') {
       const data = await body(req);
@@ -165,5 +184,9 @@ const server = createServer(async (req, res) => {
   }
 });
 
-server.listen(process.env.PORT ?? 3000, '127.0.0.1', () =>
-  console.log(`jobseek listening on http://127.0.0.1:${server.address().port}`));
+export { server };
+
+if (import.meta.main) {
+  server.listen(process.env.PORT ?? 3000, '127.0.0.1', () =>
+    console.log(`jobseek listening on http://127.0.0.1:${server.address().port}`));
+}

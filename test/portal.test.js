@@ -10,7 +10,7 @@ import { discover, eligible } from '../lib/jobs.js';
 
 const resume = JSON.parse(readFileSync('fixtures/resume.json'));
 const posting = 'Hiring a backend engineer in Delhi for our small AI startup building deployment infrastructure.';
-const reply = {
+const reply = {requirements:[],
   title: 'Engineer', company: 'Example', letter: 'Hello team,\n\nI build services.', outreach: 'Subject: Engineering\n\nHi team',
   edits: [{ field: 'basics.summary', text: 'I build services.' },
     { field: 'basics.name', text: 'Wrong' }, { field: '__proto__.bad', text: 'Wrong' },
@@ -19,7 +19,7 @@ const reply = {
     })), question: ''
 };
 
-test('India locations, secondary locations, regional uncertainty, partial board failure', async () => {
+test('India locations, secondary locations, regional uncertainty, partial board failure', async t => {
   assert.equal(eligible({location:'Indiana'}), undefined);
   assert.equal(eligible({location:'Remote US', isRemote:true}), undefined);
   assert.equal(eligible({location:'Worldwide except India', isRemote:true}), undefined);
@@ -27,10 +27,11 @@ test('India locations, secondary locations, regional uncertainty, partial board 
   assert.match(eligible({location:'APAC', isRemote:true}), /Verify/);
   assert.equal(eligible({location:'UK',secondaryLocations:[{location:'Pune'}]}), 'Pune');
   const job = { jobUrl:'https://jobs.ashbyhq.com/demo/a', title:'Engineer', location:'India' };
-  const result = await discover({boards:'ok, bad, ok',roles:'engineer'}, async name => {
-    if (name === 'bad') throw Error();
-    return [job,{...job,isListed:false},{...job,title:'Sales'}];
+  t.mock.method(globalThis, 'fetch', async url => {
+    if (url.endsWith('/bad')) throw Error();
+    return Response.json({ jobs: [job, { ...job, jobUrl: job.jobUrl + 'b', isListed: false }, { ...job, title: 'Sales' }] });
   });
+  const result = await discover({boards:['ok', 'bad', 'ok'],roles:'engineer'});
   assert.deepEqual(result.failed, ['bad']);
   assert.equal(result.results.length, 1);
 });
