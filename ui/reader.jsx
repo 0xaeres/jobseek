@@ -3,18 +3,13 @@ import { useEffect, useMemo, useState } from 'react'
 import { Button } from './components/button'
 import { ExternalLink, Loading, Problem, Skeleton, TaskStatus } from './parts'
 import { blocks } from './posting'
-import { api, newApplication, providers, run, useProvider, useTask } from './state'
+import { api, navigate, providers, run, useProvider, useTask } from './state'
 import { age, companyName, day, sentence } from './text'
 
 const bands = { strong: 'Strong match', possible: 'Possible match', stretch: 'Stretch' }
 const parts = [['role', 'Role', 30], ['skills', 'Skills', 25], ['experience', 'Experience', 15], ['geography', 'Location', 12], ['employer', 'Employer', 10], ['freshness', 'Freshness', 8]]
 const verdicts = { apply: 'Worth applying', stretch: 'A stretch, but possible', skip: 'Probably not worth your time' }
 const workplaces = { remote: 'Remote', hybrid: 'Hybrid', onsite: 'On-site' }
-
-export async function tailor(id) {
-  const { url, company, title, location, description } = await api('/api/jobs/' + id)
-  await newApplication(url, [companyName(company), title, location, description].join('\n').slice(0, 16000))
-}
 
 export function Reader({ id, job, onSave, onDismiss }) {
   const [full, setFull] = useState(null)
@@ -46,7 +41,7 @@ export function Reader({ id, job, onSave, onDismiss }) {
       {role.status === 'unknown' && <p className="mt-2 text-caution">This role has not been confirmed in the last day. Open the original posting before you apply.</p>}
       {role.eligibility === 'uncertain' && <p className="mt-2 text-caution">Check that it accepts applicants in India.</p>}
       <div className="mt-5 flex flex-wrap items-center gap-2">
-        <Button onClick={() => tailor(id).catch(err => setError(err.message))}>Tailor application</Button>
+        <Button onClick={() => navigate('applications/new/' + id)}>Tailor application</Button>
         <Button variant="outline" aria-pressed={!!role.saved} onClick={() => onSave(role)}>{role.saved ? <BookmarkCheck/> : <Bookmark/>}{role.saved ? 'Saved' : 'Save'}</Button>
         <Button variant="outline" onClick={() => onDismiss(role)}><X/>Dismiss</Button>
         <Button variant="outline" disabled={task.running} onClick={() => check(provider)}>Check my fit with {providers[provider]}</Button>
@@ -76,15 +71,18 @@ export function Reader({ id, job, onSave, onDismiss }) {
         </section>}
         <section aria-label="Posting" className="text-[0.9375rem] leading-[1.6] wrap-anywhere">
           {!posting ? !error && <div className="grid gap-3" aria-busy="true">{['w-1/3', 'w-full', 'w-11/12', 'w-full', 'w-2/3', 'w-full', 'w-5/6'].map((w, i) => <Skeleton key={i} className={'h-4 ' + w}/>)}</div>
-            : posting.length ? posting.map((block, i) => block.type === 'heading' ? <h3 key={i} className="mt-7 mb-2 text-lg font-semibold first:mt-0">{block.text}</h3>
-              : block.type === 'list' ? <ul key={i} className="my-3 list-disc space-y-1.5 pl-5 marker:text-muted-foreground">{block.items.map((item, n) => <li key={n}>{item}</li>)}</ul>
-              : <p key={i} className="my-3 first:mt-0">{block.text}</p>)
+            : posting.length ? <Blocks posting={posting}/>
             : <p className="text-muted-foreground">The job board gave no description. Open the original posting to read it.</p>}
         </section>
       </div>
     </div>
   </article>
 }
+
+// Every string is rendered as a text node.
+export const Blocks = ({ posting }) => posting.map((block, i) => block.type === 'heading' ? <h3 key={i} className="mt-7 mb-2 text-lg font-semibold first:mt-0">{block.text}</h3>
+  : block.type === 'list' ? <ul key={i} className="my-3 list-disc space-y-1.5 pl-5 marker:text-muted-foreground">{block.items.map((item, n) => <li key={n}>{item}</li>)}</ul>
+  : <p key={i} className="my-3 first:mt-0">{block.text}</p>)
 
 function Fit({ fit: { verdict, met, gaps, dealBreakers } }) {
   return <div role="status">

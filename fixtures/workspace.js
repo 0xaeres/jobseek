@@ -64,7 +64,7 @@ export function lowContrast() {
   while (walker.nextNode()) {
     const element = walker.currentNode.parentElement;
     if (!walker.currentNode.data.trim() || !element.checkVisibility({ visibilityProperty: true, opacityProperty: true }) ||
-        element.closest('script, style, option, :disabled, .sr-only')) continue;
+        element.closest('script, style, option, :disabled, .sr-only, .mirror')) continue;
     const layers = [];
     for (let e = element; e; e = e.parentElement) layers.unshift(getComputedStyle(e).backgroundColor);
     const back = over(['white', ...layers]), front = over(['white', ...layers, getComputedStyle(element).color]);

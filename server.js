@@ -1,6 +1,6 @@
 import { gmailConnection } from './lib/gmail.js';
 import { insights, studyPlan } from './lib/insights.js';
-import { delivery, gmailCompose, writeOutreach } from './lib/outreach.js';
+import { delivery, gmailCompose, noContact, writeOutreach } from './lib/outreach.js';
 import { research } from './lib/research.js';
 import { build } from './lib/builder.js';
 import { assessListing, getListing, listings, updateListing } from './lib/listings.js';
@@ -153,12 +153,16 @@ const server = createServer(async (req, res) => {
       importResume(incoming);
       return json(res, 200, { ok: true });
     }
+    if (pathname === '/api/claims' && req.method === 'POST') return json(res, 200, variants.check(await body(req)));
     if (pathname === '/api/variants' && req.method === 'GET') return json(res, 200, variants.list());
     if (pathname === '/api/variants' && req.method === 'POST') return json(res, 200, { slug: variants.create(await body(req)) });
     const vm = /^\/api\/variants\/([^/]*?)(\/export\.(pdf|json))?$/.exec(pathname);
     if (vm) {
       const [, slug, , ext] = vm;
-      if (!ext && req.method === 'GET') return json(res, 200, variants.get(slug));
+      if (!ext && req.method === 'GET') {
+        const variant = variants.get(slug);
+        return json(res, 200, { ...variant, noContact: noContact(variant.meta.jobText) });
+      }
       if (!ext && req.method === 'PUT') { variants.put(slug, await body(req)); return json(res, 200, { ok: true }); }
       if (!ext && req.method === 'DELETE') { variants.remove(slug); return json(res, 200, { ok: true }); }
       if (ext === 'pdf' && req.method === 'GET') return await pdfResponse(res, variants.get(slug).resume);

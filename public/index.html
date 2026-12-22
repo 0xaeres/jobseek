@@ -21,6 +21,7 @@ document.documentElement.classList.toggle('dark', (localStorage.theme || (matchM
 <div id="setup" hidden></div>
 <main>
 <div class="editor">
+  <a id="back" hidden>Back to application</a>
   <div class="title"><h2 id="heading">Master resume</h2><button id="ask">Ask builder</button></div>
   <div class="row files">
     <button id="cv-btn">Import CV</button>
@@ -31,43 +32,9 @@ document.documentElement.classList.toggle('dark', (localStorage.theme || (matchM
     </details>
     <input type="file" id="upload" accept=".json,application/json" hidden>
     <button id="duplicate">New resume</button>
-    <button id="delete" hidden>Delete copy</button>
   </div>
-  <details id="source" hidden><summary>Original posting</summary><a id="original" target="_blank" rel="noreferrer">Open listing</a><p id="description"></p></details>
-  <nav hidden id="tabs"><button data-view="resume">Resume</button><button data-view="letter">Cover letter</button><button data-view="outreach">Outreach</button></nav>
+  <p id="load-error" class="bad" hidden>Could not load your resume, so editing is off to protect it. Reload to retry.</p>
   <div id="form"></div>
-  <div id="writing" hidden>
-    <div hidden id="mail-fields">
-      <div class="title"><h3>Outreach</h3></div>
-      <p id="receipt" role="status"></p>
-      <label>To<input id="recipient" type="email" maxlength="254" placeholder="Verified work email" autocomplete="off"></label>
-      <label>First name<input id="founder" maxlength="80" placeholder="Optional"></label>
-      <label>What caught your attention?<textarea id="angle" maxlength="1500" rows="3" placeholder="A product decision, recent launch or detail from the listing"></textarea></label>
-      <div class="row">
-        <select id="email-provider" aria-label="Email writer"><option value="claude">Claude Code</option><option value="codex">Codex</option></select>
-        <button id="personalize">Draft email</button>
-      </div>
-      <small>The writer uses the posting, resume, first name and note. Verify the address yourself.</small>
-      <button id="research">Research company and contacts</button>
-      <div id="contacts"></div>
-      <label>Opening fact<select id="finding"></select></label>
-      <label>Subject<input id="subject" maxlength="180"></label>
-    </div>
-    <label><span id="doc-name"></span><textarea id="document" rows="19"></textarea></label>
-    <div id="claim-warnings" role="status"></div>
-    <div class="row" id="draft-actions">
-      <button class="primary" id="compose" hidden>Open in Gmail</button>
-      <button id="resume-download" hidden>Download resume PDF</button>
-      <button id="copy">Copy text</button>
-    </div>
-    <button id="mail" hidden>Review email</button>
-    <p id="mail-error" role="alert"></p>
-    <p id="note"></p>
-    <details id="delivery-options" hidden>
-      <summary>Optional direct sending</summary>
-      <button id="gmail-settings">Gmail API settings</button>
-    </details>
-  </div>
 </div>
 <div class="canvas">
   <div class="actions">
@@ -84,7 +51,7 @@ document.documentElement.classList.toggle('dark', (localStorage.theme || (matchM
 </div>
 <dialog id="gmail-setup" aria-labelledby="gmail-title">
   <div class="title"><h2 id="gmail-title">Gmail settings</h2><button data-close>Close</button></div>
-  <p>Choose <strong>Open in Gmail</strong> in a saved application’s Outreach tab to open a prefilled email without setup.</p>
+  <p>Choose <strong>Open in Gmail</strong> on a saved application’s Outreach page to open a prefilled email without setup.</p>
   <h3>Optional direct sending with PDF</h3>
   <p id="account" role="status"></p>
   <div id="gmail-instructions">
@@ -106,15 +73,6 @@ document.documentElement.classList.toggle('dark', (localStorage.theme || (matchM
     <button id="refresh-auth">Check connection</button>
   </div>
   <button id="disconnect" hidden>Disconnect Gmail</button>
-</dialog>
-<dialog id="email-review" aria-labelledby="review-title">
-  <h2 id="review-title">Review email</h2>
-  <p id="previous"></p>
-  <dl id="envelope"></dl>
-  <p id="mail-text"></p>
-  <a class="btn" target="_blank" rel="noopener" id="attachment"></a>
-  <p role="alert" id="send-error"></p>
-  <footer><button id="edit-mail" data-close>Back to edit</button><button id="send-mail" class="primary">Send with Gmail</button></footer>
 </dialog>
 <dialog id="create">
   <form id="create-form">
@@ -144,33 +102,6 @@ document.documentElement.classList.toggle('dark', (localStorage.theme || (matchM
     <label>Send resume text to<select id="import-provider"><option value="claude">Claude Code</option><option value="codex">Codex</option></select></label>
     <p id="import-err" role="alert"></p>
     <div class="row"><button type="submit" id="import-go">Import</button><button type="button" id="import-cancel">Cancel</button></div>
-  </form>
-</dialog>
-<dialog id="builder">
-  <form id="request">
-    <div class="title"><h2 id="task"></h2><select id="provider" aria-label="AI provider"><option value="claude">Claude Code</option><option value="codex">Codex</option></select></div>
-    <div id="posting">
-      <label>Job link<input id="url" type="url" placeholder="https://…" maxlength="3000"></label>
-      <label>Or paste the job description<textarea id="posting-text" rows="4" maxlength="16000"></textarea></label>
-    </div>
-    <p id="coach">Review what changed, how you measured it and what you personally did. Leave the focus blank for a general review.</p>
-    <label>Focus or extra facts (optional)<textarea id="instruction" rows="3" maxlength="4000" placeholder="Target applied AI roles. Focus on retrieval quality and latency."></textarea></label>
-    <p id="privacy"></p>
-    <div id="review" hidden>
-      <h3>Resume review</h3>
-      <div id="findings"></div>
-      <p id="question"></p>
-      <label hidden id="answer-label">Your answer<textarea id="answer" rows="2" maxlength="1500" placeholder="Add evidence or explain what you couldn’t measure."></textarea></label>
-      <p id="selection"></p>
-      <div id="changes"></div>
-      <div id="drafts">
-        <label>Company<input id="company"></label><label>Job title<input id="role"></label>
-        <label>Cover letter<textarea id="letter" rows="9"></textarea></label>
-        <label>Outreach draft<textarea id="outreach" rows="5"></textarea></label>
-      </div>
-    </div>
-    <p id="error" role="alert"></p>
-    <footer><button type="button" data-close>Cancel</button><button id="generate" class="primary">Generate</button><button type="button" id="accept" hidden class="primary">Save application</button></footer>
   </form>
 </dialog>
 <script src="/studio.js"></script>

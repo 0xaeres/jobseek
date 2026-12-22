@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createServer } from 'node:http';
 import { once, EventEmitter } from 'node:events';
-import { runInNewContext } from 'node:vm';
+import { openInGmail } from '../ui/gmail.js';
 import { FAKE, withFake } from '../fixtures/fake-helper.js';
 import { askBuilder, askClaude } from '../lib/claude.js';
 import { cli } from '../lib/cli.js';
@@ -157,21 +157,23 @@ test('target data already present survives reinstall', t => {
 });
 
 test('Electron compose saves before opening only the final Gmail URL', async () => {
-  const fields = new Map();
-  const $ = id => {
-    if (!fields.has(id)) fields.set(id, { checkValidity: () => true, value: 'message' });
-    return fields.get(id);
-  };
   const events = [];
   const url = 'https://mail.google.com/mail/';
-  runInNewContext(readFileSync(new URL('../public/gmail.js', import.meta.url), 'utf8'), {
-    $, URL, location: { href: 'http://127.0.0.1/' }, navigator: { userAgent: 'Electron/45.8.2' },
-    window: { addEventListener() {}, open: link => { events.push(link); } },
-    meta: {}, version: 1, view: 'outreach', slug: 'job', value: () => 'text', schedule() {},
-    flush: async () => events.push('saved'), request: async path => { events.push(path); return { url }; }
-  });
-  await $('#compose').onclick();
+  const prepare = async () => { events.push('saved', '/api/gmail/compose'); return url; };
+  await openInGmail(prepare, { agent: 'Electron/45.8.2', open: link => { events.push(link); } });
   assert.deepEqual(events, ['saved', '/api/gmail/compose', url]);
+});
+
+test('Browser compose opens its tab first and closes it when the draft is refused', async () => {
+  const events = [];
+  const tab = { opener: {}, close: () => events.push('closed'), location: { replace: link => events.push(link) } };
+  const open = link => { events.push(link); return tab; };
+  await openInGmail(async () => { events.push('saved'); return 'https://mail.google.com/mail/'; }, { agent: 'Chrome', open });
+  assert.deepEqual(events.splice(0), ['about:blank', 'saved', 'https://mail.google.com/mail/']);
+  assert.equal(tab.opener, null);
+  await assert.rejects(openInGmail(async () => { throw new Error('flagged'); }, { agent: 'Chrome', open }), /flagged/);
+  assert.deepEqual(events, ['about:blank', 'closed']);
+  await assert.rejects(openInGmail(assert.fail, { agent: 'Chrome', open: () => null }), /pop-ups/);
 });
 
 function openAttachment(contents) {

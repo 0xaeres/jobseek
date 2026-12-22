@@ -1,16 +1,17 @@
 const $ = (s) => document.querySelector(s);
 const el = (tag, { dataset, ...props } = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); Object.assign(e.dataset, dataset); e.append(...kids); return e; };
 const formEl = $('#form'), statusEl = $('#status'), preview = $('#preview');
-const slug = new URLSearchParams(location.search).get('resume') || '';
-const endpoint = slug ? '/api/variants/' + encodeURIComponent(slug) : '/api/resume';
-let meta = {}, view = 'resume';
+// #/resume is the master and #/resume/<slug> is one application's copy.
+const wanted = () => /^#\/resume\/([a-z0-9-]+)/.exec(location.hash)?.[1] ?? '';
+let slug, endpoint, released = false, opening = 0, visit = 0, elsewhere = Promise.resolve();
 const CONFIRM = 'Replace your base resume?';
 let resume = {}, loaded = false, unsaved = false, timer, version = 0, chain = Promise.resolve();
 
 const setStatus = (text, bad) => { statusEl.textContent = text; statusEl.className = bad ? 'bad' : ''; };
 function refreshPreview() {
-  preview.src = view === 'letter' ? endpoint + '/letter' : '/preview' + (slug ? '?variant=' + encodeURIComponent(slug) : '');
-  $('#empty').hidden = view !== 'resume' || !!(Object.values(resume.basics ?? {}).some(v => typeof v === 'string' ? v : Object.keys(v ?? {}).length) || ['work','projects','education','awards','skills'].some(k => resume[k]?.length));
+  // Setting src would add a step to the Back button.
+  preview.contentWindow.location.replace('/preview' + (slug ? '?variant=' + slug : ''));
+  $('#empty').hidden = !!(Object.values(resume.basics ?? {}).some(v => typeof v === 'string' ? v : Object.keys(v ?? {}).length) || ['work','projects','education','awards','skills'].some(k => resume[k]?.length));
 }
 const clean = (k, v) => (Array.isArray(v) && v.every((s) => typeof s === 'string') ? v.filter(Boolean) : v);
 const msg = async (r) => (await r.json().catch(() => ({}))).error || `HTTP ${r.status}`;
@@ -24,7 +25,7 @@ function schedule(ms = 300) {
   clearTimeout(timer);
   timer = setTimeout(save, ms);
 }
-const payload = () => { resume.basics ??= {}; resume.basics.name ??= ''; return JSON.stringify(slug ? { resume, ...meta.pending, findings:meta.findings, chosenFinding:meta.chosenFinding, letter: meta.letter, outreach: meta.outreach, recipient: meta.recipient, founder: meta.founder, angle: meta.angle, jobUrl: meta.jobUrl } : resume, clean); };
+const payload = () => { resume.basics ??= {}; resume.basics.name ??= ''; return JSON.stringify(slug ? { resume } : resume, clean); };
 const put = (opts) => fetch(slug ? endpoint + '/documents' : endpoint, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: payload(), ...opts });
 function save() {
   chain = chain.then(async () => {
@@ -32,13 +33,6 @@ function save() {
     try {
       const r = await put();
       if (!r.ok) throw new Error(await msg(r));
-      if (slug && v === version) {
-        const saved = await request(endpoint);
-        if (v === version) {
-          meta = saved.meta;
-          showWarnings();
-        }
-      }
       if (v === version) { unsaved = false; setStatus('Saved'); }
       refreshPreview();
     } catch (e) {
@@ -134,6 +128,8 @@ function normalize() {
 }
 
 function render(initial = false) {
+  $('#load-error').hidden = true;
+  formEl.hidden = false;
   normalize();
   const b = resume.basics, loc = b.location;
   const setup = initial && !slug && !String(b.name ?? "").trim();
@@ -162,34 +158,78 @@ function render(initial = false) {
     section('Skills', ...entries(resume, 'skills', 'Skill', [['name', 'Name'], ['keywords', 'Keywords', 'list']]))]), b);
 }
 
+function openCopy(id) {
+  // The form still shows the previous copy until this one arrives.
+  loaded = false;
+  formEl.inert = true;
+  slug = id;
+  endpoint = id ? '/api/variants/' + id : '/api/resume';
+  $('#cv-btn').hidden = $('#advanced').hidden = !!id;
+  $('#back').hidden = !id;
+  $('#back').href = '#/applications/' + id + '/resume';
+  $('#pdf').href = (id ? endpoint : '/api') + '/export.pdf';
+  $('#json').href = (id ? endpoint : '/api') + '/export.json';
+  listCopies();
+  return load();
+}
+
 async function load() {
+  const at = ++opening;
   clearTimeout(timer);
   try {
     const r = await fetch(endpoint);
     if (!r.ok) throw new Error(await msg(r));
     const data = await r.json();
+    if (at !== opening) return;
     resume = slug ? data.resume : data;
-    if (slug) {
-      meta = data.meta;
-      $('#source').hidden = !meta.jobText;
-      $('#description').textContent = meta.jobText;
-      $('#original').hidden = !/^https?:\/\//i.test(meta.jobUrl);
-      if (!$('#original').hidden) $('#original').href = meta.jobUrl;
-    }
-
-    $('#heading').textContent = slug ? [meta.company, meta.title].filter(Boolean).join(' · ') : 'Master resume';
+    $('#heading').textContent = slug ? [data.meta.company, data.meta.title].filter(Boolean).join(' · ') : 'Master resume';
   } catch (e) {
+    if (at !== opening) return;
     document.body.classList.remove("loading");
     loaded = false;
-    formEl.replaceChildren(el('p', { className: 'bad', textContent: 'Could not load your resume, so editing is off to protect it. Reload to retry.' }));
+    formEl.hidden = true;
+    $('#load-error').hidden = false;
     return setStatus(`Load failed: ${e.message}`, true);
   }
   document.body.classList.remove("loading");
   loaded = true;
   unsaved = false;
+  formEl.inert = released;
   render(true);
   setStatus('');
   refreshPreview();
+}
+
+async function flush() {
+  if (unsaved) { clearTimeout(timer); save(); }
+  await chain;
+  if (unsaved) throw new Error('The resume editor has changes that could not be saved. Open it and try again.');
+}
+
+// The editor owns a resume while it is on screen. Leaving saves its edits and closes it to typing;
+// `work` may then write the same resume, and coming back waits for it and reads the file again.
+function releaseEditor(work) {
+  visit++;
+  released = formEl.inert = true;
+  for (const dialog of document.querySelectorAll('#import-dlg[open], #cv-dialog[open], #create[open]')) dialog.close();
+  const done = elsewhere.catch(() => {}).then(flush).then(work);
+  elsewhere = done;
+  return done;
+}
+async function openEditor(id) {
+  if (id === slug && !released) return;
+  const at = ++visit;
+  await elsewhere.catch(() => {});
+  if (at !== visit) return;
+  released = false;
+  try { await flush(); }
+  catch {
+    // Unsaved text stays on screen, whichever copy was asked for.
+    formEl.inert = released;
+    if (at === visit && id !== slug) location.replace('#/resume' + (slug && '/' + slug));
+    return;
+  }
+  if (at === visit) await openCopy(id);
 }
 
 const post = async (url, body) => {
@@ -216,18 +256,19 @@ $('#upload').onchange = async (e) => {
 };
 
 const dlg = $('#import-dlg'), importErr = $('#import-err'), importGo = $('#import-go');
-$('#import-btn').onclick = () => { importErr.textContent = ''; dlg.showModal(); };
+$('#import-btn').onclick = () => { $('#import-provider').value = localStorage.provider || 'claude'; importErr.textContent = ''; dlg.showModal(); };
 $('#import-cancel').onclick = () => dlg.close();
 $('#import-form').onsubmit = async (e) => {
   e.preventDefault();
   if (slug) return;
+  const at = opening;
   importGo.disabled = true;
   importErr.textContent = '';
   try {
     const { r, data } = await post('/api/import-text', JSON.stringify({ text: $('#import-text').value, provider: $('#import-provider').value === 'codex' ? 'codex' : undefined }));
     if (!r.ok) throw new Error(data.error || `HTTP ${r.status}`);
     if (!data.resume || typeof data.resume !== 'object' || Array.isArray(data.resume)) throw new Error('Unexpected response');
-    if (!confirm(CONFIRM)) return;
+    if (at !== opening || released || !confirm(CONFIRM)) return;
     resume = data.resume;
     loaded = true;
     render();
@@ -245,6 +286,3 @@ for (const a of document.querySelectorAll('.actions a')) a.addEventListener('cli
   await chain;
   if (!unsaved) { a.dataset.go = 1; a.click(); delete a.dataset.go; }
 });
-
-
-load();

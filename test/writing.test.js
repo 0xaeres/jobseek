@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { withFake } from '../fixtures/fake-helper.js';
 import { reviewDraft } from '../lib/impact.js';
@@ -430,3 +430,43 @@ test('A shortened role name keeps its level, other uses of the digit do not',()=
   assert.ok(!reviewDraft('I want to work at Maple as an Engineer 2 on search.',options).some(c=>c.warning));
   assert.ok(reviewDraft('I built a search service in Go for 2 regions.',options).some(c=>c.warning));
 });
+
+test('One claim is confirmed only when its text and warning still match', t => temporary(t,async () => {
+  const letter = 'I built search with Redis. I built search with Kafka.';
+  const slug = variants.create({title:'A',company:'B',resume,letter});
+  const [redis,kafka] = variants.get(slug).meta.claims;
+  variants.put(slug,resume,{confirmClaims:[{...redis,warning:'Something else'},{...kafka,document:'outreach'},null]});
+  assert.equal(variants.get(slug).meta.claims.filter(c=>c.warning).length,2);
+  variants.put(slug,resume,{confirmClaims:[redis]});
+  assert.deepEqual(variants.get(slug).meta.claims.map(c=>Boolean(c.warning)),[false,true]);
+  variants.put(slug,resume,{letter:letter.replace('Redis','Redis daily')});
+  assert.equal(variants.get(slug).meta.claims.filter(c=>c.warning).length,2);
+}));
+
+test('Checking a draft flags claims that rest on an edit left out and writes nothing', t => temporary(t,async dir => {
+  const after = 'Built search with Redis.';
+  const letter = 'I built search with Redis.';
+  const edit = {field:path,before:quote,after};
+  const draft = {title:'A',company:'B',letter,requirements:reply.requirements};
+  const kept = variants.check({...draft,resume:{...resume,work:[{highlights:[after]}]},edits:[{...edit,decision:'accepted'}]});
+  assert.equal(kept.claims[0].warning,'');
+  assert.equal(kept.requirements[0].quote,after);
+  const left = variants.check({...draft,resume,edits:[{...edit,decision:'rejected'}],confirmClaims:'letter',confirmed:{letter:[letter+'\n'+'Rejected edit']}});
+  assert.match(left.claims[0].warning,/Rejected edit/);
+  assert.equal(existsSync(join(dir,'variants')),false);
+  const slug = variants.create({...draft,resume});
+  const stored = read(dir,`variants/${slug}.json`);
+  variants.put(slug,resume,{confirmClaims:'letter'});
+  assert.equal(variants.check({slug,resume,letter}).claims[0].warning,'');
+  assert.match(variants.check({slug,resume,letter:letter+' I led 9 teams.'}).claims[1].warning,/9teams/);
+  assert.notEqual(read(dir,`variants/${slug}.json`),stored);
+  assert.equal(variants.get(slug).meta.letter,letter);
+  assert.throws(()=>variants.check({letter}),{status:400});
+  assert.throws(()=>variants.check(null),{status:400});
+}));
+
+test('A posting that forbids contact is named with the draft', () => withFake('reply',async dir => {
+  respond(dir,reply);
+  assert.equal((await build({...input,jobText:jobText+' Please do not contact anyone directly.'})).noContact,true);
+  assert.equal((await build(input)).noContact,false);
+}));

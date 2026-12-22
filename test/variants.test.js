@@ -169,6 +169,22 @@ test('corrupt variant: JSON error without path, server stays up, list still work
   await call('DELETE', '/api/variants/badshape');
 });
 
+test('documents saved alone keep the stored resume, and the page address new stays free', async () => {
+  const { j: { slug } } = await create({ title: 'New', company: '', jobText: 'Please do not contact anyone directly.' });
+  assert.equal(slug, 'new-2');
+  const path = '/api/variants/' + slug;
+  const edited = { ...fixture, basics: { ...fixture.basics, name: 'Edited Elsewhere' } };
+  assert.equal((await call('PUT', path + '/documents', { resume: edited })).status, 200);
+  assert.equal((await call('PUT', path + '/documents', { letter: 'Hello' })).status, 200);
+  const { resume, meta, noContact } = await (await call('GET', path)).json();
+  assert.deepEqual([resume.basics.name, meta.letter, noContact], ['Edited Elsewhere', 'Hello', true]);
+  for (const body of [null, { resume: null }, { resume: 'x' }]) assert.equal((await call('PUT', path + '/documents', body)).status, 400);
+  const { claims } = await (await call('POST', '/api/claims', { slug, resume, letter: 'I led 9 teams.' })).json();
+  assert.match(claims[0].warning, /9teams/);
+  assert.equal((await (await call('GET', path)).json()).meta.letter, 'Hello');
+  assert.equal((await call('POST', '/api/claims', { letter: 'x' })).status, 400);
+});
+
 test('cap of 200: 201st is 409', async () => {
   const have = readdirSync(vdir).filter((f) => f.endsWith('.json')).length;
   const body = JSON.stringify({ meta: { title: 't', company: 'c', createdAt: new Date().toISOString(), keywords: [], scoreBefore: null, scoreAfter: null, jobText: '' }, resume: {} });

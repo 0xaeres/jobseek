@@ -122,14 +122,17 @@ test('Fit check names the assistant, runs while the user moves on, and offers th
   assert.equal(await page.evaluate(() => localStorage.provider), 'codex');
 });
 
-test('Tailor opens the application builder with the posting filled in', async t => {
+test('Tailor opens a new application page with the posting filled in', async t => {
   const { page, base } = await workspace(t, browser);
   await openJobs(page, base);
   await rows(page).filter({ hasText: 'Sarvam AI' }).first().click();
   await reader(page).getByRole('button', { name: 'Tailor application' }).click();
-  await page.waitForSelector('#builder[open]');
-  assert.match(await page.inputValue('#url'), /^https:\/\/jobs\.ashbyhq\.com\//);
-  assert.match(await page.inputValue('#posting-text'), /Bengaluru, India\nAbout the role/);
+  const form = page.getByRole('main');
+  await form.getByText(/, Sarvam AI$/).waitFor();
+  assert.match(await form.getByRole('link', { name: 'Original posting' }).getAttribute('href'), /^https:\/\/jobs\.ashbyhq\.com\//);
+  assert.equal(await form.getByLabel('Posting text').isVisible(), false);
+  await form.getByText('Read or edit the posting text').click();
+  assert.match(await form.getByLabel('Posting text').inputValue(), /Bengaluru, India\nAbout the role/);
 });
 
 test('Startup search shows leads as unconfirmed companies, apart from roles', async t => {
@@ -182,9 +185,9 @@ test('Applications group by status, put due follow-ups first and suggest one aft
   await page.getByRole('status').getByText('Follow-up cleared.').waitFor();
   assert.equal((await api('/api/variants/sarvam-ai-fresh-role')).meta.followUpAt, null);
   await page.getByRole('link', { name: /Fresh Role/ }).click();
-  await page.waitForURL('**/?resume=sarvam-ai-fresh-role');
-  await page.getByRole('heading', { name: 'Sarvam AI · Fresh Role' }).waitFor();
-  await page.getByRole('link', { name: 'Resume' }).click();
+  await page.waitForURL('**/#/applications/sarvam-ai-fresh-role');
+  await page.getByRole('heading', { name: 'Fresh Role', level: 1 }).waitFor();
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Resume' }).click();
   await page.getByRole('heading', { name: 'Master resume' }).waitFor();
 });
 
@@ -232,10 +235,9 @@ test('Command menu opens views, applications and actions by keyboard', async t =
   await page.goForward();
   await page.getByRole('heading', { name: 'Skill insights' }).waitFor();
   await command('new application');
-  await page.waitForSelector('#builder[open]');
-  await page.keyboard.press('Escape');
+  await page.getByRole('heading', { name: 'New application' }).waitFor();
   await command('compiler');
-  await page.waitForURL('**/?resume=hooli-compiler-engineer');
+  await page.waitForURL('**/#/applications/hooli-compiler-engineer');
 });
 
 test('Jobs works by keyboard alone and leaves typing alone', async t => {
@@ -263,10 +265,11 @@ test('Jobs works by keyboard alone and leaves typing alone', async t => {
   await page.getByText(/^Dismissed /).waitFor();
   await page.keyboard.press('?');
   await page.getByRole('dialog', { name: 'Keyboard shortcuts' }).waitFor();
+  await page.waitForFunction(() => document.activeElement.closest('[role=dialog]'));
   await page.keyboard.press('Escape');
   await page.getByRole('dialog').waitFor({ state: 'detached' });
   await page.keyboard.press('t');
-  await page.waitForSelector('#builder[open]');
+  await page.getByRole('heading', { name: 'New application' }).waitFor();
 });
 
 test('Settings change theme, assistant, preferences and boards', async t => {
@@ -277,7 +280,10 @@ test('Settings change theme, assistant, preferences and boards', async t => {
   await page.reload();
   assert.equal(await page.locator('html').evaluate(e => getComputedStyle(e).colorScheme), 'dark');
   assert.equal(await page.getByRole('radio', { name: 'Codex' }).isChecked(), true);
-  assert.equal(await page.inputValue('#provider'), 'codex');
+  assert.equal(await page.evaluate(() => localStorage.provider), 'codex');
+  await page.goto(base + '/#/applications/new');
+  await page.getByRole('button', { name: 'Draft with Codex' }).waitFor();
+  await page.goBack();
   await page.getByLabel('Match system').check();
   assert.equal(await page.locator('html').evaluate(e => getComputedStyle(e).colorScheme), 'light');
   await page.getByRole('combobox', { name: 'Job board service' }).selectOption('ashby');

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Button } from './components/button'
+import { Textarea } from './components/textarea'
 import { ExternalLink, Loading, Offline, Problem, TaskStatus } from './parts'
 import { api, leads, loadJobs, navigate, providers, run, useProvider, useResource, useTask } from './state'
 import { day } from './text'
@@ -19,9 +20,8 @@ export function Startups() {
   return <div className="overflow-y-auto"><div className="mx-auto grid max-w-[760px] gap-8 px-5 py-7 sm:px-8">
     <form onSubmit={e => { e.preventDefault(); search(provider) }} className="grid gap-3">
       <label className="grid gap-1.5 font-medium">What kind of startup are you looking for?
-        <textarea rows={3} maxLength={500} value={request} onChange={e => { setRequest(e.target.value); sessionStorage.request = e.target.value }}
-          placeholder="Small teams in Bengaluru building developer tools or AI infrastructure"
-          className="w-full resize-y rounded-md border border-input bg-card px-2.5 py-2 text-base font-normal"/>
+        <Textarea rows={3} maxLength={500} value={request} onChange={e => { setRequest(e.target.value); sessionStorage.request = e.target.value }}
+          placeholder="Small teams in Bengaluru building developer tools or AI infrastructure"/>
       </label>
       <p className="max-w-[68ch] text-sm text-muted-foreground">{providers[provider]} searches the web once, which takes about two minutes. It receives this request, your preferences and the names of your skills. It does not receive your name or employers.</p>
       <Button type="submit" disabled={task.running} className="justify-self-start">Search with {providers[provider]}</Button>

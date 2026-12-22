@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { applyEdits, joinEmail, outdated, place, splitEmail, wordDiff } from '../ui/edits.js';
 import { blocks } from '../ui/posting.js';
 import { age, companyName, companySlug, followUp, httpsUrl, inDays, sentence } from '../ui/text.js';
 
@@ -76,4 +77,42 @@ test('Dates are local, missing dates say so, and overdue follow-ups are in words
 test('Only https links are followed', () => {
   assert.equal(httpsUrl('https://jobs.example.com/1'), 'https://jobs.example.com/1');
   for (const bad of ['http://example.com', 'javascript:alert(1)', '', undefined]) assert.equal(httpsUrl(bad), undefined);
+});
+
+test('Kept edits change only their field, carry bold text and refuse to undo newer wording', () => {
+  const resume = { basics: { name: 'A' }, work: [{ name: 'Acme', highlights: ['Old line', 'Other'], emphasis: [{ line: 'Old line', phrase: 'Old' }] }, { name: 'New Co' }], skills: [{ name: 'Tools', keywords: ['Go'] }] };
+  const edits = [{ field: 'work.0.highlights.0', before: 'Old line', after: 'New line', bold: 'New' }, { field: 'work.1.highlights.0', before: '', after: 'First' },
+    { field: 'skills.0.keywords', before: ['Go'], after: ['Go', 'SQL'] }];
+  const next = applyEdits(resume, edits);
+  assert.deepEqual(next.work, [{ name: 'Acme', highlights: ['New line', 'Other'], emphasis: [{ line: 'New line', phrase: 'New' }] }, { name: 'New Co', highlights: ['First'] }]);
+  assert.deepEqual(next.skills[0].keywords, ['Go', 'SQL']);
+  assert.equal(resume.work[0].highlights[0], 'Old line');
+  assert.deepEqual(outdated(resume, edits), []);
+  assert.deepEqual(outdated(next, edits).map(e => e.field), edits.map(e => e.field));
+  assert.equal(place('work.0.highlights.1', resume), 'Acme, bullet 2');
+  assert.equal(place('answers.0.answer', resume), 'Your answer');
+  assert.equal(place('work.7.highlights.0', resume), 'work, bullet 1');
+});
+
+test('A word comparison keeps unchanged words and marks the rest', () => {
+  assert.deepEqual(wordDiff('Cut deploy time to 12 minutes', 'Reduced deploy time from 40 to 12 minutes'),
+    [['gone', 'Cut'], ['new', 'Reduced'], ['same', ' deploy time'], ['new', ' from 40'], ['same', ' to 12 minutes']]);
+  assert.deepEqual(wordDiff('', 'New'), [['new', 'New']]);
+  assert.deepEqual(wordDiff('Same', 'Same'), [['same', 'Same']]);
+});
+
+test('An email keeps its subject, blank lines and spaces while typing', () => {
+  assert.deepEqual(splitEmail('Subject: Hello \n\n\nHi'), { subject: 'Hello ', body: '\nHi' });
+  assert.deepEqual(splitEmail('No subject here'), { subject: '', body: 'No subject here' });
+  assert.deepEqual(splitEmail(undefined), { subject: '', body: '' });
+  for (const email of [{ subject: 'A: b', body: 'Hi\n\nBye ' }, { subject: '', body: 'x' }, { subject: 'Only', body: '' }]) assert.deepEqual(splitEmail(joinEmail(email)), email);
+  assert.equal(joinEmail({ subject: '', body: '' }), '');
+});
+
+test('A flagged edit says which of its new terms the resume already uses', async () => {
+  const { elsewhere } = await import('../ui/edits.js');
+  const resume = { work: [{ highlights: ['Built a Solana platform.', 'Wrote Go services with C++ parts.'] }] };
+  assert.deepEqual(elsewhere('Check terminology (Solana, Rust, C++)', resume), ['Solana', 'C++']);
+  assert.deepEqual(elsewhere('Check terminology (Sol)', resume), []);
+  assert.deepEqual(elsewhere('Confirm new figures or units (9)', resume), []);
 });

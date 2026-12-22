@@ -5,9 +5,9 @@ import { Dialog } from './components/dialog'
 import { Input } from './components/input'
 import { Popover, PopoverContent, PopoverTrigger } from './components/popover'
 import { Select } from './components/select'
-import { Loading, Offline, Problem, Skeleton } from './parts'
+import { Loading, Offline, Problem, Skeleton, Tabs } from './parts'
 import { FirstVisit, PreferencesForm } from './preferences'
-import { Reader, tailor } from './reader'
+import { Reader } from './reader'
 import { Startups } from './startups'
 import { applications, changeJob, jobs, navigate, preferences, refreshJobs, showWaiting, useResource, useStore } from './state'
 import { age, and, companyName, count } from './text'
@@ -23,11 +23,7 @@ export function Jobs({ detail }) {
   return <main className="flex h-full flex-col">
     <header className="flex h-14 shrink-0 items-center gap-4 border-b px-4 sm:px-5">
       <h1 className="text-xl font-semibold tracking-tight">Jobs</h1>
-      <nav aria-label="Jobs" className="flex h-full gap-4">
-        {[['jobs', 'Roles', !startups], ['jobs/startups', 'Find startups', startups]].map(([path, label, here]) =>
-          <a key={path} href={'#/' + path} aria-current={here ? 'page' : undefined}
-            className={cn('flex items-center border-b-2 pt-0.5 text-base transition-colors', here ? 'border-primary font-medium text-primary' : 'border-transparent text-muted-foreground hover:text-foreground')}>{label}</a>)}
-      </nav>
+      <Tabs label="Jobs" className="h-full" items={[['jobs', 'Roles', !startups], ['jobs/startups', 'Find startups', startups]]}/>
       {prefs?.chosen && <Activity state={state}/>}
     </header>
     {startups ? <Startups/>
@@ -149,7 +145,7 @@ function Roles({ prefs, state, selected }) {
       reader.current?.focus()
     } else if (e.key === 's' && job) toggle(job)
     else if (e.key === 'x' && job) dismiss(job)
-    else if (e.key === 't' && job) tailor(job.id).catch(error => setUndo({ error: error.message }))
+    else if (e.key === 't' && job) navigate('applications/new/' + job.id)
     else if (e.key === '/') filter.current.focus()
     else if (e.key === '?') setHelp(true)
     else return

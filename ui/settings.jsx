@@ -1,11 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { X } from 'lucide-react'
 import { Button } from './components/button'
 import { Input } from './components/input'
 import { Select } from './components/select'
-import { Loading, Page, Problem } from './parts'
+import { Choice, Loading, Page, Problem } from './parts'
 import { PreferencesForm } from './preferences'
-import { gmail, preferences, providers, savePreferences, setProvider, setTheme, useProvider, useResource, useTheme } from './state'
+import { gmail, openGmailSettings, preferences, providers, savePreferences, setProvider, setTheme, useProvider, useResource, useTheme } from './state'
 import { companyName, count } from './text'
 
 const sources = { greenhouse: 'Greenhouse', lever: 'Lever', ashby: 'Ashby' }
@@ -15,12 +15,6 @@ function Section({ title, help, children }) {
     <div><h2 className="text-base font-semibold">{title}</h2><p className="mt-1 text-sm text-muted-foreground">{help}</p></div>
     <div className="min-w-0">{children}</div>
   </section>
-}
-
-function Choice({ label, options, value, onChange }) {
-  return <fieldset><legend className="sr-only">{label}</legend><div className="flex flex-wrap gap-2">{Object.entries(options).map(([key, text]) =>
-    <label key={key} className="flex h-8 items-center gap-2 rounded-md border border-input bg-card px-2.5 text-sm transition-colors hover:bg-rail has-checked:border-primary has-checked:bg-wash">
-      <input type="radio" name={label} checked={value === key} onChange={() => onChange(key)}/>{text}</label>)}</div></fieldset>
 }
 
 export function Settings() {
@@ -73,14 +67,9 @@ function Boards({ boards }) {
 
 function Gmail() {
   const { data, error } = useResource(gmail)
-  useEffect(() => {
-    const dialog = document.getElementById('gmail-setup')
-    dialog.addEventListener('close', gmail.load)
-    return () => dialog.removeEventListener('close', gmail.load)
-  }, [])
   if (error) return <Problem retry={gmail.load}>{error}</Problem>
   return <div className="flex min-h-8 flex-wrap items-center gap-3">
     <p>{!data ? 'Checking the connection.' : data.email ? `Connected as ${data.email}.` : 'Not connected. You can still open drafts in Gmail.'}</p>
-    <Button variant="outline" onClick={() => document.getElementById('gmail-settings').click()}>{data?.email ? 'Manage connection' : 'Connect Gmail'}</Button>
+    <Button variant="outline" onClick={openGmailSettings}>{data?.email ? 'Manage connection' : 'Connect Gmail'}</Button>
   </div>
 }

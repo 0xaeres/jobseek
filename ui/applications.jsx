@@ -5,7 +5,7 @@ import { Popover, PopoverClose, PopoverContent, PopoverTrigger } from './compone
 import { Input } from './components/input'
 import { Select } from './components/select'
 import { Loading, Page, Problem } from './parts'
-import { api, applications, changeJob, newApplication, openDocument, openSlug, useResource } from './state'
+import { api, applications, changeJob, useResource } from './state'
 import { day, followUp, inDays } from './text'
 import { cn } from './utils'
 
@@ -14,40 +14,39 @@ const closed = { rejected: 'Rejected', closed: 'Closed' }
 const names = { ...open, ...closed }
 const verbs = { draft: 'Drafted', applied: 'Applied', interviewing: 'Interviewing since', offer: 'Offer on', rejected: 'Rejected', closed: 'Closed' }
 
-async function change(app, changes) {
-  // The editor may hold unsaved edits to the same file.
-  if (app.slug === openSlug) await window.flush()
-  const path = '/api/variants/' + encodeURIComponent(app.slug)
-  const { resume } = await api(path)
-  await api(path + '/documents', { resume, ...changes }, 'PUT')
+export async function changeApplication(app, changes) {
+  await api('/api/variants/' + encodeURIComponent(app.slug) + '/documents', changes, 'PUT')
   await applications.load()
   if (changes.status && app.jobUrl) {
     const job = (await api('/api/jobs')).find(job => job.url === app.jobUrl)
     if (job) await changeJob(job.id, { applied: changes.status !== 'draft' })
   }
 }
+// The change a new status or date makes, and what to say about it. Applying suggests a follow-up.
+export function statusChange(app, status) {
+  const suggest = status === 'applied' && !app.followUpAt
+  const followUpAt = suggest ? inDays(7) : app.followUpAt
+  return [{ status, followUpAt }, `${app.title} moved to ${names[status].toLowerCase()}.` +
+    (suggest ? ` Follow-up set for ${day(followUpAt)}. Choose the date to change or clear it.` : '')]
+}
+export const dateChange = followUpAt => [{ followUpAt }, followUpAt ? `Follow-up set for ${day(followUpAt)}.` : 'Follow-up cleared.']
+export const since = app => `${verbs[app.status]} ${day(app.statusAt)}`
 
 export function Applications() {
   const { data, error } = useResource(applications)
   const [message, setMessage] = useState({})
   async function update(app, changes, text) {
     setMessage({})
-    try { await change(app, changes); setMessage({ text }) }
+    try { await changeApplication(app, changes); setMessage({ text }) }
     catch (err) { setMessage({ error: `${app.title} was not changed. ${err.message}` }) }
-  }
-  const setStatus = (app, status) => {
-    const suggest = status === 'applied' && !app.followUpAt
-    const followUpAt = suggest ? inDays(7) : app.followUpAt
-    update(app, { status, followUpAt }, `${app.title} moved to ${names[status].toLowerCase()}.` +
-      (suggest ? ` Follow-up set for ${day(followUpAt)}. Choose the date to change or clear it.` : ''))
   }
   const rank = app => followUp(app.followUpAt)?.due ? app.followUpAt : '9999'
   const group = status => (data ?? []).filter(app => app.status === status)
     .sort((a, b) => rank(a).localeCompare(rank(b)) || String(b.statusAt).localeCompare(String(a.statusAt)))
   const finished = [...group('rejected'), ...group('closed')]
-  const rows = list => <ul>{list.map(app => <Row key={app.slug} app={app} setStatus={setStatus}
-    setDate={followUpAt => update(app, { followUpAt }, followUpAt ? `Follow-up set for ${day(followUpAt)}.` : 'Follow-up cleared.')}/>)}</ul>
-  return <Page title="Applications" actions={<Button onClick={() => newApplication()}><Plus/>New application</Button>}>
+  const rows = list => <ul>{list.map(app => <Row key={app.slug} app={app} setStatus={status => update(app, ...statusChange(app, status))}
+    setDate={date => update(app, ...dateChange(date))}/>)}</ul>
+  return <Page title="Applications" actions={<a href="#/applications/new" className={buttonVariants()}><Plus/>New application</a>}>
     <div className="-mt-2 mb-3 min-h-5 text-sm text-muted-foreground">
       {message.error ? <Problem>{message.error}</Problem> : <p role="status">{message.text}</p>}
     </div>
@@ -71,30 +70,36 @@ export function Applications() {
 }
 
 function Row({ app, setStatus, setDate }) {
-  const next = followUp(app.followUpAt)
-  const active = app.status in open
   return <li className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-5 gap-y-1 border-b py-2.5 md:grid-cols-[minmax(0,1fr)_10.5rem_11.5rem_8.5rem]">
-    <a href={'/?resume=' + encodeURIComponent(app.slug)} className="group/link min-w-0"
-      onClick={e => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); openDocument(app.slug) }}>
+    <a href={'#/applications/' + app.slug} className="group/link min-w-0">
       <span className="block truncate text-base font-medium group-hover/link:underline">{app.title || app.slug}</span>
       <span className="block truncate text-sm text-muted-foreground">{app.company || 'No company'}</span>
     </a>
-    <span className="text-sm text-muted-foreground tabular-nums max-md:order-3">{verbs[app.status]} {day(app.statusAt)}</span>
-    <span className="max-md:order-4 max-md:justify-self-end">{active && <Popover>
-      <PopoverTrigger render={<Button variant="ghost" size="sm" aria-label={`${next?.text ?? 'Add follow-up'}, ${app.title}`}
-        className={cn('-ml-2.5 tabular-nums', next?.due ? 'font-semibold text-caution' : 'font-normal text-muted-foreground')}/>}>{next?.text ?? 'Add follow-up'}</PopoverTrigger>
-      <PopoverContent title="Follow-up date" align="start">
-        <form className="grid gap-3" onSubmit={e => { e.preventDefault(); setDate(new FormData(e.target).get('date')) }}>
-          <Input type="date" name="date" aria-label="Follow-up date" required defaultValue={app.followUpAt?.slice(0, 10) ?? inDays(7)}/>
-          <div className="flex gap-2">
-            <Button type="submit">Set date</Button>
-            {app.followUpAt && <PopoverClose render={<Button variant="outline"/>} onClick={() => setDate(null)}>Clear</PopoverClose>}
-          </div>
-        </form>
-      </PopoverContent>
-    </Popover>}</span>
-    <Select aria-label={`Status of ${app.title}${app.company ? ' at ' + app.company : ''}`} value={app.status} onChange={e => setStatus(app, e.target.value)} className="max-md:order-2 max-md:w-34 max-md:justify-self-end">
-      {Object.entries(names).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-    </Select>
+    <span className="text-sm text-muted-foreground tabular-nums max-md:order-3">{since(app)}</span>
+    <span className="max-md:order-4 max-md:justify-self-end"><FollowUp app={app} setDate={setDate} className="-ml-2.5"/></span>
+    <Status app={app} setStatus={setStatus} className="max-md:order-2 max-md:w-34 max-md:justify-self-end"/>
   </li>
+}
+
+export function FollowUp({ app, setDate, className }) {
+  const next = followUp(app.followUpAt)
+  return app.status in open && <Popover>
+    <PopoverTrigger render={<Button variant="ghost" size="sm" aria-label={`${next?.text ?? 'Add follow-up'}, ${app.title}`}
+      className={cn('tabular-nums', next?.due ? 'font-semibold text-caution' : 'font-normal text-muted-foreground', className)}/>}>{next?.text ?? 'Add follow-up'}</PopoverTrigger>
+    <PopoverContent title="Follow-up date" align="start">
+      <form className="grid gap-3" onSubmit={e => { e.preventDefault(); setDate(new FormData(e.target).get('date')) }}>
+        <Input type="date" name="date" aria-label="Follow-up date" required defaultValue={app.followUpAt?.slice(0, 10) ?? inDays(7)}/>
+        <div className="flex gap-2">
+          <Button type="submit">Set date</Button>
+          {app.followUpAt && <PopoverClose render={<Button variant="outline"/>} onClick={() => setDate(null)}>Clear</PopoverClose>}
+        </div>
+      </form>
+    </PopoverContent>
+  </Popover>
+}
+
+export function Status({ app, setStatus, className }) {
+  return <Select aria-label={`Status of ${app.title}${app.company ? ' at ' + app.company : ''}`} value={app.status} onChange={e => setStatus(e.target.value)} className={className}>
+    {Object.entries(names).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+  </Select>
 }

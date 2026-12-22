@@ -43,6 +43,10 @@ export const applications = resource('/api/variants')
 export const insights = resource('/api/insights')
 export const leads = resource('/api/leads')
 export const gmail = resource('/api/gmail')
+export function openGmailSettings() {
+  document.getElementById('gmail-setup').addEventListener('close', gmail.load, { once: true })
+  window.openGmailSettings()
+}
 export function useResource(source) {
   useEffect(() => { source.load() }, [source])
   return useStore(source)
@@ -59,16 +63,17 @@ export async function run(key, provider, work) {
   catch (error) { put({ error, provider, value: previous }) }
 }
 export const useTask = key => useStore(tasks)[key] ?? {}
+export function forget(key) {
+  const { [key]: _, ...rest } = tasks.get()
+  tasks.set(rest)
+}
 
-// The application builder keeps its own select, so that select's change event is the shared signal.
 export const providers = { claude: 'Claude Code', codex: 'Codex' }
 const providerStore = createStore(localStorage.provider === 'codex' ? 'codex' : 'claude')
 export const useProvider = () => useStore(providerStore)
-document.addEventListener('change', e => { if (e.target.id === 'provider') providerStore.set(e.target.value) })
 export function setProvider(value) {
-  const select = document.getElementById('provider')
-  select.value = value
-  select.dispatchEvent(new Event('change', { bubbles: true }))
+  localStorage.provider = value
+  providerStore.set(value)
 }
 
 const system = matchMedia('(prefers-color-scheme: dark)')
@@ -83,20 +88,23 @@ export function setTheme(theme) {
 }
 system.addEventListener('change', () => setTheme(themeStore.get()))
 
-// Routes: #/view/detail. An address without a hash is the resume editor for ?resume, else the last view.
-export const openSlug = new URLSearchParams(location.search).get('resume') || ''
-const views = ['jobs', 'applications', 'resume', 'insights', 'settings']
+// Routes: #/view/detail/tab. An address without a hash is the last view.
+const views = ['jobs', 'applications', 'resume', 'review', 'insights', 'settings']
+// Links from older versions name the copy in the query.
+const linked = new URLSearchParams(location.search).get('resume')
+if (linked && !location.hash) history.replaceState(null, '', '/#/applications/' + encodeURIComponent(linked))
 // Fixed at load, so going back to an address without a hash returns to the same view.
-const home = !openSlug && views.includes(localStorage.view) ? localStorage.view : 'resume'
+const home = views.includes(localStorage.view) ? localStorage.view : 'resume'
 function parse() {
-  const [view, detail = ''] = location.hash.replace(/^#\/?/, '').split('/')
-  return views.includes(view) ? { view, detail } : { view: home, detail: '' }
+  const [view, detail = '', tab = ''] = location.hash.replace(/^#\/?/, '').split('/')
+  return views.includes(view) ? { view, detail, tab } : { view: home, detail: '', tab: '' }
 }
 const route = createStore(parse())
-localStorage.view = route.get().view
+const remember = () => { localStorage.view = route.get().view === 'review' ? 'resume' : route.get().view }
+remember()
 function changed() {
   route.set(parse())
-  localStorage.view = route.get().view
+  remember()
 }
 addEventListener('hashchange', changed)
 export const useRoute = () => useStore(route)
@@ -106,16 +114,11 @@ export function navigate(path, replace = false) {
   changed()
 }
 
-// These two leave the page when another document is loaded, so pending edits are saved first.
-export async function openDocument(slug) {
-  // The editor shows its own save error.
-  try { await window.flush() } catch { return navigate('resume') }
-  if (slug === openSlug) navigate('resume')
-  else window.go(slug)
-}
-export async function newApplication(url, posting) {
-  if (!await window.start(true, url, posting)) navigate('resume')
-}
+// Text that would be lost if the window closed. Each module adds a test for its own.
+export const unsaved = new Set()
+addEventListener('beforeunload', e => {
+  if ([...unsaved].some(test => test())) { e.preventDefault(); e.returnValue = '' }
+})
 
 // Jobs. Order changes only when the reader asks for it, so rows never move under the pointer.
 export const jobs = createStore({ rows: null, waiting: null, search: {}, yc: {} })
