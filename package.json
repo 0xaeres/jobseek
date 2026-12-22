@@ -2,7 +2,11 @@
   "name": "jobseek",
   "private": true,
   "type": "module",
+  "productName": "Jobseek",
+  "main": "desktop/main.js",
   "scripts": {
+    "desktop": "npm run build && electron .",
+    "desktop:install": "npm run build && node desktop/install.js",
     "start": "node server.js",
     "test": "node --test \"test/**/*.test.js\"",
     "build": "esbuild ui/studio.jsx --bundle --minify --jsx=automatic --outfile=public/studio.js && tailwindcss -i ui/theme.css -o public/theme.css --minify",
@@ -24,7 +28,9 @@
     "tailwind-merge": "^3.7.3"
   },
   "devDependencies": {
+    "@electron/packager": "^20.3.1",
     "@tailwindcss/cli": "^4.3.5",
+    "electron": "^45.8.2",
     "esbuild": "^0.28.2",
     "tailwindcss": "^4.3.5"
   }
