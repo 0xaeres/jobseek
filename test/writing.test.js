@@ -424,3 +424,9 @@ test('Impersonal company sentences use the posting, impersonal claims do not',()
   for (const text of ['Ran thousands of GPUs for ML teams.','Beacon runs on thousands of GPUs.','With thousands of GPUs behind me, scale is familiar.','My platform was doubling every six months.','Managed thousands of GPUs.'])
     assert.ok(warned(text),text);
 });
+
+test('A shortened role name keeps its level, other uses of the digit do not',()=>{
+  const options = {title:'Engineer 2, Search Team',company:'Maple',posting:'',resume:{basics:{name:'Sam Green'},projects:[{name:'Beacon',highlights:['Built a search service in Go.']}]}};
+  assert.ok(!reviewDraft('I want to work at Maple as an Engineer 2 on search.',options).some(c=>c.warning));
+  assert.ok(reviewDraft('I built a search service in Go for 2 regions.',options).some(c=>c.warning));
+});
