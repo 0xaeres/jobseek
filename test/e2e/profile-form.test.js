@@ -118,10 +118,14 @@ test('The count asks once per pause, reads no board, and drops a late reply', as
     await late.promise;
     await route.fulfill({ response }).catch(() => {});
   });
-  for (const name of ['Security', 'Frontend', 'Mobile']) await kind(page, name).check();
+  // Clicked inside the page, so a busy computer adds no pause between them.
+  const toggle = async names => {
+    const boxes = await Promise.all(names.map(name => kind(page, name).elementHandle()));
+    await page.evaluate(async boxes => { for (const box of boxes) { box.click(); await new Promise(resolve => setTimeout(resolve)); } }, boxes);
+  };
+  await toggle(['Security', 'Frontend', 'Mobile']);
   await reached.promise;
-  for (const name of ['Security', 'Frontend', 'Mobile']) await kind(page, name).uncheck();
-  await kind(page, 'Backend').check();
+  await toggle(['Security', 'Frontend', 'Mobile', 'Backend']);
   await count(page).getByText('5 roles already read match. Boards have not been searched for Backend yet. That happens after you save, so more may turn up.').waitFor();
   const text = await count(page).innerText();
   late.resolve();
