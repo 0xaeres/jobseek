@@ -57,6 +57,7 @@ test('Search lists ranked roles with names, bands and counts, filters them and r
   assert.equal(await page.evaluate(() => window.injected), undefined);
   assert.equal(await reader(page).locator('img').count(), 0);
   const why = reader(page).getByRole('complementary', { name: 'Why it ranks here' });
+  await why.getByText('Score by part').first().click();
   assert.equal(await why.getByRole('row').count(), 7);
   assert.match(await why.innerText(), /The role matches your backend focus\./);
   assert.match(await reader(page).getByRole('link', { name: 'Original posting' }).getAttribute('href'), /^https:\/\/jobs\.ashbyhq\.com\/sarvam/);
@@ -200,7 +201,7 @@ test('Skill insights group gaps by what to do, plan up to three and never add a 
   await page.getByText(/Based on 20 roles at 5 companies/).waitFor();
   const group = name => page.locator('section').filter({ has: page.getByRole('heading', { name, exact: true }) }).last();
   assert.match(await group('Related work, different words').innerText(), /Observability[\s\S]*mentions latency telemetry: “Added latency telemetry to every service”/);
-  assert.match(await group('You list it without proof').innerText(), /Go[\s\S]*100% of roles, 5 companies/);
+  assert.match(await group('You list it without proof').innerText(), /Go[\s\S]*100% of roles\s+5 companies/);
   assert.match(await group('Worth learning next').innerText(), /Python/);
   assert.equal(await page.getByText('Node.js', { exact: true }).isVisible(), false);
   assert.equal(await page.getByRole('button', { name: /add.*(skill|resume)/i }).count(), 0);
@@ -216,7 +217,7 @@ test('Skill insights group gaps by what to do, plan up to three and never add a 
 });
 
 test('Command menu opens views, applications and actions by keyboard', async t => {
-  const { page, base, api } = await workspace(t, browser, { page: { colorScheme: 'light' } });
+  const { page, base, api } = await workspace(t, browser);
   await api('/api/variants', application('Compiler Engineer', 'Hooli'));
   await page.goto(base + '/#/resume');
   await page.getByRole('heading', { name: 'Master resume' }).waitFor();
@@ -228,8 +229,6 @@ test('Command menu opens views, applications and actions by keyboard', async t =
   };
   await command('insights');
   await page.getByRole('heading', { name: 'Skill insights' }).waitFor();
-  await command('dark mode');
-  assert.equal(await page.locator('html').evaluate(e => getComputedStyle(e).colorScheme), 'dark');
   await page.goBack();
   await page.getByRole('heading', { name: 'Master resume' }).waitFor();
   await page.goForward();
@@ -272,10 +271,9 @@ test('Jobs works by keyboard alone and leaves typing alone', async t => {
   await page.getByRole('heading', { name: 'New application' }).waitFor();
 });
 
-test('Settings change theme, assistant, preferences and boards', async t => {
+test('The app is dark in a light system, and Settings change assistant, preferences and boards', async t => {
   const { page, base, api } = await workspace(t, browser, { page: { colorScheme: 'light' } });
   await page.goto(base + '/#/settings');
-  await page.getByLabel('Dark', { exact: true }).check();
   await page.getByRole('radio', { name: 'Codex' }).check();
   await page.reload();
   assert.equal(await page.locator('html').evaluate(e => getComputedStyle(e).colorScheme), 'dark');
@@ -284,8 +282,7 @@ test('Settings change theme, assistant, preferences and boards', async t => {
   await page.goto(base + '/#/applications/new');
   await page.getByRole('button', { name: 'Draft with Codex' }).waitFor();
   await page.goBack();
-  await page.getByLabel('Match system').check();
-  assert.equal(await page.locator('html').evaluate(e => getComputedStyle(e).colorScheme), 'light');
+  assert.equal(await page.getByText('Appearance').count(), 0);
   await page.getByRole('combobox', { name: 'Job board service' }).selectOption('ashby');
   await page.getByRole('textbox', { name: 'Board name' }).fill('small');
   await page.getByRole('button', { name: 'Add board' }).click();
@@ -301,17 +298,17 @@ test('Settings change theme, assistant, preferences and boards', async t => {
   await page.getByRole('dialog', { name: 'Gmail settings' }).waitFor();
 });
 
-test('An address without a view opens Jobs first and the last view after that, and old links still work', async t => {
+test('An address without a view opens Today, and old links still work', async t => {
   const { page, base, api } = await workspace(t, browser);
   const { slug } = await api('/api/variants', application('Compiler Engineer', 'Hooli'));
   const level = name => page.getByRole('heading', { name, level: 1 });
   await page.goto(base);
-  await level('Jobs').waitFor();
+  await level('Today').waitFor();
   await page.getByRole('link', { name: 'Skill insights' }).click();
   await level('Skill insights').waitFor();
   await page.goto('about:blank');
   await page.goto(base);
-  await level('Skill insights').waitFor();
+  await level('Today').waitFor();
   await page.goto(`${base}/?resume=${slug}`);
   await page.waitForURL(`${base}/#/applications/${slug}`);
   await page.getByRole('heading', { name: /Compiler Engineer/ }).waitFor();
@@ -364,7 +361,7 @@ test('Locations read once, and the search finds both spellings', async t => {
   assert.equal(await rows(page).count(), 1);
 });
 
-test('In a narrow window the score table is closed and the posting starts sooner', async t => {
+test('The score table is closed until asked for, so the posting starts sooner', async t => {
   const { page, base } = await workspace(t, browser, { page: { viewport: { width: 1024, height: 768 } } });
   await openJobs(page, base);
   await rows(page).filter({ hasText: 'Sarvam AI' }).first().click();
@@ -379,8 +376,8 @@ test('In a narrow window the score table is closed and the posting starts sooner
   assert.ok(await top() > closed + 100);
 });
 
-for (const colorScheme of ['light', 'dark']) test(`Text contrast is at least 4.5:1 in every view, ${colorScheme}`, async t => {
-  const { page, base, api } = await workspace(t, browser, { page: { colorScheme } });
+test('Text contrast is at least 4.5:1 in every view', async t => {
+  const { page, base, api } = await workspace(t, browser);
   await api('/api/variants', application('Late Role', 'Oldco', { status: 'applied', followUpAt: '2026-01-01' }));
   await openJobs(page, base);
   await rows(page).filter({ hasText: 'Sarvam AI' }).first().click();
@@ -396,7 +393,7 @@ for (const colorScheme of ['light', 'dark']) test(`Text contrast is at least 4.5
   await page.getByRole('option', { name: 'Find jobs' }).waitFor();
   await check('command menu');
   await page.keyboard.press('Escape');
-  for (const view of ['jobs/startups', 'applications', 'insights', 'settings', 'resume']) {
+  for (const view of ['today', 'jobs/startups', 'applications', 'insights', 'settings', 'resume']) {
     await page.goto(base + '/#/' + view);
     await check(view);
   }
@@ -416,12 +413,12 @@ test('At 375px the list and reader take turns and nothing overflows', async t =>
   await fits();
   await page.goBack();
   await rows(page).first().waitFor();
-  for (const view of ['applications', 'insights', 'settings', 'resume', 'jobs/startups']) {
+  for (const view of ['today', 'applications', 'insights', 'settings', 'resume', 'jobs/startups']) {
     await page.goto(base + '/#/' + view);
     await page.getByRole('heading', { level: 1 }).last().waitFor();
     await fits();
   }
-  assert.equal(await page.getByRole('navigation', { name: 'Main' }).getByRole('link').count(), 5);
+  assert.equal(await page.getByRole('navigation', { name: 'Main' }).getByRole('link').count(), 6);
 });
 
 test('300 roles with long titles stay quick, and offline or failing searches explain themselves', async t => {
@@ -444,4 +441,28 @@ test('300 roles with long titles stay quick, and offline or failing searches exp
   await page.getByRole('alert').getByText(/Jobseek is not responding.*These are the roles from last time/).waitFor();
   assert.ok(await rows(page).count() >= 300);
   assert.deepEqual(errors, []);
+});
+
+test('Today names one next step, and it moves on as the work does', async t => {
+  const { page, base, api } = await workspace(t, browser, { prefs: { chosen: false } });
+  const next = page.getByRole('region', { name: 'Next step' });
+  await page.goto(base);
+  await next.getByRole('link', { name: 'Choose preferences' }).click();
+  await page.getByLabel('Startups', { exact: true }).check();
+  await page.getByRole('button', { name: 'Save and find roles' }).click();
+  await rows(page).first().waitFor();
+  await page.getByRole('link', { name: 'Today' }).click();
+  await next.getByRole('heading', { name: /^Read your best match/ }).waitFor();
+  await api('/api/variants', application('Ready Role', 'Readyco', { letter: 'Hello team' }));
+  await page.reload();
+  await next.getByRole('heading', { name: 'Apply to Readyco' }).waitFor();
+  await next.getByRole('link', { name: 'Finish applying' }).click();
+  await next.getByRole('button', { name: 'I have applied' }).click();
+  await next.getByRole('heading', { name: 'Waiting to hear from Readyco' }).waitFor();
+  await api('/api/variants/readyco-ready-role/documents', { followUpAt: '2026-01-01' }, 'PUT');
+  await page.goto(base + '/#/today');
+  await next.getByRole('heading', { name: 'Follow up with Readyco' }).waitFor();
+  await next.getByRole('link', { name: 'Open follow-up' }).click();
+  await next.getByRole('button', { name: 'Done, remind me in 7 days' }).click();
+  await next.getByRole('heading', { name: 'Waiting to hear from Readyco' }).waitFor();
 });

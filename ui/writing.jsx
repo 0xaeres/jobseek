@@ -52,9 +52,9 @@ export function Writing({ label, id, value, onChange, claims = [], onConfirm, ta
   const total = words(value), [least, most] = target ?? []
   const length = !target || !total ? '' : total < least ? `, ${least - total} short of ${least} to ${most}` : total > most ? `, ${total - most} over ${least} to ${most}` : `, within ${least} to ${most}`
   return <div className="@container">
-    <div className="relative grid items-start gap-x-4 gap-y-3 @min-[540px]:grid-cols-[minmax(0,1fr)_200px]">
+    <div className={"relative grid items-start gap-x-4 gap-y-3 " + (flags.length ? '@min-[540px]:grid-cols-[minmax(0,1fr)_200px]' : 'grid-cols-[minmax(0,1fr)]')}>
       <div className="min-w-0">
-        <div className="relative grid rounded-md bg-card">
+        <div className="relative grid rounded-lg bg-background">
           <div ref={mirror} aria-hidden="true" className={text + ' mirror invisible relative border-transparent'} style={{ minHeight: rows * 1.5 + 'rem' }}>{parts}{value.slice(end)}{'\n'}</div>
           <textarea ref={area} id={id} aria-label={label} aria-describedby={own} value={value} maxLength={maxLength} onChange={e => onChange(e.target.value)}
             className={text + ' relative h-full resize-none overflow-hidden rounded-md border-input bg-transparent'}/>
@@ -87,13 +87,13 @@ export function EmailEditor({ value, onChange, claims = [], onConfirm }) {
   const inSubject = claims.filter(claim => claim.warning && !body.includes(claim.text) && subject.includes(claim.text)).map(claim => ({ ...claim, at: subject.indexOf(claim.text) }))
   return <div className="grid gap-4">
     <div>
-      <label htmlFor={id} className="mb-1 block text-sm font-medium">Subject</label>
+      <label htmlFor={id} className="mb-1.5 block text-sm font-medium">Subject</label>
       <Input id={id} value={subject} maxLength={180} onChange={e => set({ subject: e.target.value })}/>
       {inSubject.length > 0 && <div role="group" aria-label="Claims to check in the subject" className="mt-2 text-sm"><Claims flags={inSubject} onConfirm={onConfirm}
         onShow={flag => { const input = document.getElementById(id); input.focus(); input.setSelectionRange(flag.at, flag.at + flag.text.length) }}/></div>}
     </div>
     <div>
-      <p className="mb-1 text-sm font-medium" aria-hidden="true">Message</p>
+      <p className="mb-1.5 text-sm font-medium" aria-hidden="true">Message</p>
       <Writing label="Message" value={body} onChange={body => set({ body })} claims={claims} onConfirm={onConfirm} target={[100, 150]}/>
     </div>
   </div>

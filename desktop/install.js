@@ -3,11 +3,13 @@ import { packager } from '@electron/packager';
 import fs from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { dataDir, seedData } from './data.js';
 
 export async function packageApp(dir, out, pack = packager) {
   const [build] = await pack({
     dir, out, name: 'Jobseek', appVersion: '1.0.0', platform: 'darwin',
+    icon: fileURLToPath(new URL('./icon.icns', import.meta.url)),
     asar: false, prune: true,
     ignore: /^\/(?!(desktop|lib|public|node_modules)(\/|$)|server\.js$|package\.json$)/
   });

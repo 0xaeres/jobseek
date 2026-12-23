@@ -30,6 +30,10 @@ const saved = page => page.getByRole('status').getByText('Saved', { exact: true 
 const warns = page => page.evaluate(() => { const e = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented; });
 const letterBox = page => page.getByRole('textbox', { name: 'Cover letter' });
 
+// The review shows one step at a time, and outreach opens one at a time.
+const step = (page, name) => page.getByRole('navigation', { name: 'Review steps' }).getByRole('button', { name }).click();
+const expand = async (page, ...names) => { for (const name of names) { const head = page.getByRole('button', { name, expanded: false }); if (await head.count()) await head.click(); } };
+
 // Holds matching requests until released, then lets `answer` reply.
 async function hold(page, url, answer = route => route.continue()) {
   let release;
@@ -79,10 +83,12 @@ test('Draft from a job, keep and leave out edits, and save only on request', asy
 
   const summary = page.getByRole('main').getByRole('status').first();
   await summary.getByText('1 of 2 requirements supported, 1 gap, 1 of 3 changes kept, 2 claims to check.').waitFor();
-  const headings = await page.getByRole('heading', { level: 2 }).allInnerTexts();
-  assert.deepEqual(headings, ['Requirements and evidence', 'One question for you', 'Resume edits', 'Cover letter', 'Email', 'Save as']);
+  const headings = () => page.getByRole('heading', { level: 2 }).allInnerTexts();
+  assert.deepEqual(await headings(), ['Requirements and evidence', 'One question for you']);
   assert.match(await page.getByRole('region', { name: 'Requirements and evidence' }).innerText(), /Fast delivery\s+“Cut deploy time from 40 to 12 minutes” Acme Widgets, bullet 1\s+Python .*\s+Gap\./);
   // Flagged edits start left out and say why.
+  await button(page, 'Next: resume edits').click();
+  assert.deepEqual(await headings(), ['Resume edits']);
   assert.equal(await decide(page, 'Acme Widgets · Bullet 1', 'Keep').isChecked(), true);
   assert.equal(await decide(page, 'Acme Widgets · Bullet 2', 'Leave out').isChecked(), true);
   assert.match(await change(page, 'Acme Widgets · Bullet 2').innerText(), /Left out until you check it\. Your resume does not show this figure/);
@@ -94,19 +100,28 @@ test('Draft from a job, keep and leave out edits, and save only on request', asy
   assert.match(await first.locator('ins').evaluate(e => getComputedStyle(e).textDecorationLine), /underline/);
 
   // The letter and email rest on the Kafka edit. Keeping it clears them, leaving it out flags them at once.
+  await step(page, /Cover letter/);
   await claims(page, 'cover letter').getByText('It relies on a resume edit you left out', { exact: false }).waitFor();
+  await button(page, 'Next: email').click();
   await claims(page, 'message').getByText('It relies on a resume edit you left out', { exact: false }).waitFor();
+  await step(page, /Resume edits/);
   await decide(page, 'Acme Widgets · Bullet 3', 'Keep').check();
   await summary.getByText('2 of 3 changes kept, 0 claims to check.').waitFor();
+  await step(page, /Cover letter/);
   assert.equal(await claims(page, 'cover letter').getByRole('listitem').count(), 0);
+  await step(page, /Resume edits/);
   await decide(page, 'Acme Widgets · Bullet 3', 'Leave out').check();
+  await step(page, /Cover letter/);
   await claims(page, 'cover letter').getByText('“' + kafka + '”').waitFor({ timeout: 1000 });
+  await step(page, /Email/);
   await claims(page, 'message').getByRole('listitem').waitFor({ timeout: 1000 });
   assert.equal(await page.getByRole('button', { name: /I can support this/ }).count(), 0);
 
   assert.equal(await warns(page), true);
   assert.deepEqual(await api('/api/variants'), []);
   assert.deepEqual(await api('/api/resume'), resume);
+  await button(page, 'Next: save').click();
+  assert.deepEqual(await headings(), ['Save as']);
   await page.getByRole('textbox', { name: 'Company' }).fill('Example Labs');
   await page.evaluate(() => { window.sameDocument = true; });
   await button(page, 'Save application').click();
@@ -131,21 +146,28 @@ test('A question is answered, revised, and a late reply keeps what was typed mea
   const space = await open(t), { page, assistant, dir } = space;
   await draft(space);
   await page.getByText('How many services did the telemetry cover?').waitFor();
+  await step(page, /Resume edits/);
   await decide(page, 'Acme Widgets · Bullet 3', 'Keep').check();
+  await step(page, /Your fit/);
   await page.getByLabel('Your answer').fill('It covered 14 services.');
   assistant('claude', 'reply', { ...reply, question: '', letter: 'A newer letter.', outreach: 'Subject: Newer\n\nNewer email.' });
   const release = await hold(page, '**/api/build');
   await button(page, 'Revise with Claude Code').click();
   await page.getByText('Revising the draft with Claude Code.').waitFor();
   assert.equal(await button(page, 'Save application').isDisabled(), true);
+  await step(page, /Cover letter/);
   await letterBox(page).fill('My own letter.');
   release();
   await page.getByText('You edited this while the assistant was working, so your version was kept.').waitFor();
   assert.match(readFileSync(join(dir, 'prompt'), 'utf8'), /"question":"How many services did the telemetry cover\?","answer":"It covered 14 services\."/);
   assert.equal(await letterBox(page).inputValue(), 'My own letter.');
+  await step(page, /Email/);
   assert.equal(await page.getByRole('textbox', { name: 'Message' }).inputValue(), 'Newer email.');
+  await step(page, /Resume edits/);
   assert.equal(await decide(page, 'Acme Widgets · Bullet 3', 'Keep').isChecked(), true);
+  await step(page, /Your fit/);
   assert.equal(await page.getByLabel('Your answer').count(), 0);
+  await step(page, /Cover letter/);
   await page.getByText('Read the new version').click();
   await page.getByText('A newer letter.').waitFor();
   await button(page, 'Use the new version').click();
@@ -174,6 +196,7 @@ test('A draft survives other views, names a usage limit, and asks before it is d
   await page.getByRole('heading', { name: 'Master resume' }).waitFor();
   await page.goto(base + '/#/applications/new');
   await page.getByRole('heading', { name: 'Review your application' }).waitFor();
+  await step(page, /Cover letter/);
   await letterBox(page).fill('My own letter.');
   await page.goto(`${base}/#/applications/new/${job.id}`);
   await page.getByRole('heading', { name: 'You have an unsaved draft' }).waitFor();
@@ -258,6 +281,7 @@ test('Research shows sources, fills only published addresses and never overwrite
       facts: [{ fact: 'Moved its builds to one shared cache. ' + evil, source, date }] } }));
   await button(page, 'Research company and contacts with Claude Code').click();
   await page.getByText('Researching the company and contacts with Claude Code.').waitFor();
+  await expand(page, /Why them/);
   await page.getByLabel('What caught your attention?').fill('Your build cache post.');
   release();
   await people.getByText('Ada Stone').waitFor();
@@ -299,11 +323,13 @@ test('A posting that forbids contact explains itself and offers no outreach', as
   await page.goto(space.base + '/#/applications/example-agency-role/outreach');
   await button(page, 'Research company and contacts with Claude Code').waitFor();
   await draft(space);
+  await step(page, /Email/);
   await page.getByRole('region', { name: 'Email' }).getByRole('textbox', { name: 'Message' }).waitFor();
   await button(page, 'Discard').click();
   await button(page, 'Discard draft').click();
   await page.getByLabel('Or paste the job description').fill(quiet);
   await button(page, 'Draft with Claude Code').click();
+  await step(page, /Save/);
   await page.getByText('so no email was drafted', { exact: false }).waitFor();
   assert.equal(await page.getByRole('textbox', { name: 'Message' }).count(), 0);
 });
@@ -313,6 +339,7 @@ test('A drafted email fills an empty field, and never replaces written text with
   const { meta } = await application(space, 'outreach');
   const message = page.getByRole('textbox', { name: 'Message' });
   assistant('claude', 'reply', { outreach: 'Subject: First\n\nHello ' + evil });
+  await expand(page, /The email/);
   await button(page, 'Draft email with Claude Code').click();
   await page.waitForFunction(() => document.querySelector('textarea[aria-label=Message]').value.startsWith('Hello'));
   assert.equal(await page.getByLabel('Subject').inputValue(), 'First');
@@ -342,6 +369,7 @@ test('Open in Gmail saves first, and an open claim stops it on the server', asyn
   const space = await open(t), { page } = space;
   await application(space, 'outreach', { recipient: 'ada@example.org', outreach: `Subject: Hello\n\n${kafka}` });
   await page.context().route('https://mail.google.com/**', route => route.fulfill({ body: 'Mock Gmail' }));
+  await expand(page, /The email/, /^4\s*Send/);
   await page.getByText('Rewrite or confirm the flagged claims in the email first.').waitFor();
   await button(page, 'Open in Gmail').click();
   await page.getByRole('alert').getByText('Rewrite or confirm flagged email claims before continuing.').waitFor();
@@ -430,6 +458,7 @@ test('The editor and the application pages never save over each other', async t 
   assistant('claude', 'reply', { ...reply, letter: '', outreach: '', edits: [edit('basics.summary', 'Summary from the review.')] });
   await page.getByRole('link', { name: 'Ask the builder' }).click();
   await button(page, 'Review with Claude Code').click();
+  await step(page, /Resume edits/);
   await decide(page, 'Professional summary', 'Keep').check();
   await page.goto(`${base}/#/resume/${slug}`);
   await summary.fill('Newer words from the editor.');
@@ -438,7 +467,10 @@ test('The editor and the application pages never save over each other', async t 
   await page.getByRole('alert').getByText(/Professional summary changed after this review/).waitFor();
   assert.equal((await api('/api/variants/' + slug)).resume.basics.summary, 'Newer words from the editor.');
   assistant('claude', 'reply', { ...reply, letter: '', outreach: '', edits: [edit('basics.summary', 'Reviewed words from the editor.')] });
+  await step(page, /Your fit/);
   await button(page, 'Revise with Claude Code').click();
+  await page.getByText('Revising the draft', { exact: false }).waitFor({ state: 'detached' });
+  await step(page, /Resume edits/);
   await page.getByRole('listitem', { name: 'Professional summary' }).getByText('Reviewed').waitFor();
   await button(page, 'Apply to this application').click();
   await page.waitForURL(`**/#/applications/${slug}/resume`);
@@ -494,6 +526,7 @@ test('The master resume is reviewed on its own page and changes only when applie
   await page.goto(base + '/#/resume');
   await page.getByRole('link', { name: 'Ask the builder' }).click();
   await button(page, 'Review with Claude Code').click();
+  await step(page, /Resume edits/);
   await page.getByText('What the original line shows').first().click();
   await change(page, 'Acme Widgets · Bullet 1').getByText('“Cut deploy time”').waitFor();
   await page.getByText('1 of 3 changes kept.', { exact: true }).waitFor();
@@ -558,9 +591,13 @@ test('An application is drafted, reviewed and saved by keyboard alone', async t 
   await page.keyboard.press('Enter');
   await page.getByRole('heading', { name: 'Review your application' }).waitFor();
   await reach('Your answer');
+  await reach('Next: resume edits');
+  await page.keyboard.press('Enter');
   await reach('Keep');
   await page.keyboard.press('ArrowRight');
   assert.equal(await decide(page, 'Acme Widgets · Bullet 1', 'Leave out').isChecked(), true);
+  await reach('Next: cover letter');
+  await page.keyboard.press('Enter');
   await reach('Show in text');
   await page.keyboard.press('Enter');
   assert.equal(await page.evaluate(() => document.activeElement.getAttribute('aria-label')), 'Cover letter');
@@ -570,8 +607,8 @@ test('An application is drafted, reviewed and saved by keyboard alone', async t 
   assert.deepEqual((await api('/api/variants/example-backend-engineer')).meta.edits.map(e => e.decision), ['rejected', 'rejected', 'rejected']);
 });
 
-for (const colorScheme of ['light', 'dark']) test(`Application pages keep 4.5:1 text contrast, ${colorScheme}`, async t => {
-  const space = await open(t, { page: { colorScheme } }), { page, base, assistant } = space;
+test('Application pages keep 4.5:1 text contrast', async t => {
+  const space = await open(t), { page, base, assistant } = space;
   const check = async name => {
     await page.waitForTimeout(250);
     const { checked, found } = await page.evaluate(lowContrast);
@@ -582,8 +619,12 @@ for (const colorScheme of ['light', 'dark']) test(`Application pages keep 4.5:1 
   await page.getByLabel('Job link').waitFor();
   await check('start');
   await draft(space);
-  await claims(page, 'cover letter').getByRole('listitem').first().waitFor();
   await check('review');
+  await step(page, /Resume edits/);
+  await check('review edits');
+  await step(page, /Cover letter/);
+  await claims(page, 'cover letter').getByRole('listitem').first().waitFor();
+  await check('review letter');
   await button(page, 'Discard').click();
   await check('discard');
   await button(page, 'Discard draft').click();
@@ -602,6 +643,7 @@ for (const colorScheme of ['light', 'dark']) test(`Application pages keep 4.5:1 
   await button(page, 'Research company and contacts with Claude Code').click();
   await button(page, 'Write to Ada Stone').click();
   await page.route('**/api/gmail/preview', route => route.fulfill({ json: { id: '1', from: 'me@example.org', to: 'ada@team.example', subject: 'Hello', text: 'Hi', filename: 'a.pdf', pdf: 'JVBERg==', previous: { to: 'ada@team.example', at: '2026-12-01T10:00:00Z' } } }));
+  await expand(page, /Why them/, /The email/, /^4\s*Send/);
   await check('contacts');
   await button(page, 'Review and send with PDF').click();
   await page.getByRole('dialog', { name: 'Review email' }).waitFor();
@@ -621,6 +663,8 @@ test('At 375px every application page fits and its text field does not overflow'
   }), name);
   await draft(space, { ...reply, letter: letter + ' ' + 'unbroken'.repeat(30) });
   await fits('review');
+  await step(page, /Cover letter/);
+  await fits('review letter');
   await button(page, 'Save application').click();
   await page.getByRole('region', { name: 'Checklist' }).waitFor();
   await fits('overview');

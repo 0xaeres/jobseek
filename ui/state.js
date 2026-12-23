@@ -72,25 +72,13 @@ export function setProvider(value) {
   providerStore.set(value)
 }
 
-const system = matchMedia('(prefers-color-scheme: dark)')
-const themeStore = createStore(localStorage.theme || 'system')
-export const useTheme = () => useStore(themeStore)
-export const isDark = theme => theme === 'dark' || (theme === 'system' && system.matches)
-export function setTheme(theme) {
-  if (theme === 'system') delete localStorage.theme
-  else localStorage.theme = theme
-  document.documentElement.classList.toggle('dark', isDark(theme))
-  themeStore.set(theme)
-}
-system.addEventListener('change', () => setTheme(themeStore.get()))
-
-// Routes: #/view/detail/tab. An address without a hash is the last view.
-const views = ['jobs', 'applications', 'resume', 'review', 'insights', 'settings']
+// Routes: #/view/detail/tab. An address without a hash is Today.
+const views = ['today', 'jobs', 'applications', 'resume', 'review', 'insights', 'settings']
 // Links from older versions name the copy in the query. Nothing else is kept there.
 const linked = new URLSearchParams(location.search).get('resume')
 if (location.search) history.replaceState(null, '', '/' + (location.hash || (linked ? '#/applications/' + encodeURIComponent(linked) : '')))
 // Decided once by `start`, so going back to an address without a hash returns to the same view.
-let home = null, remembering = false
+let home = null
 function parse() {
   const [view, detail = '', tab = ''] = location.hash.replace(/^#\/?/, '').split('/')
   return views.includes(view) ? { view, detail, tab } : { view: home, detail: '', tab: '' }
@@ -98,13 +86,10 @@ function parse() {
 const route = createStore(parse())
 function changed() {
   route.set(parse())
-  const { view } = route.get()
-  if (remembering) localStorage.view = view === 'review' ? 'resume' : view
 }
-// The first start with a profile opens Jobs, later ones the last view. Without a profile the first-run screen opens.
+// Every start opens Today, which names the next step. Without a profile the first-run screen opens.
 export function start(profile) {
-  home = !profile ? 'resume' : views.includes(localStorage.view) ? localStorage.view : 'jobs'
-  remembering = profile
+  home = profile ? 'today' : 'resume'
   changed()
 }
 addEventListener('hashchange', changed)
@@ -178,6 +163,14 @@ export function setHourly(on) {
   hourly.set(on)
 }
 setInterval(() => { if (hourly.get()) refreshJobs() }, 3600000)
+
+// Reads roles once per start, on the first view that shows them.
+export function useJobs() {
+  const { data: prefs, error } = useResource(preferences)
+  useEffect(() => { if (prefs?.chosen && !jobs.get().search.done) refreshJobs() }, [prefs?.chosen])
+  return { prefs, error, state: useStore(jobs) }
+}
+export const shortcutsOpen = createStore(false)
 
 let queued = false
 export async function refreshJobs(replace = false) {

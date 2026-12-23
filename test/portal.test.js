@@ -72,6 +72,8 @@ test('job review, interactive answer, document autosave, exports and independent
     const choice = (edit, name) => page.getByRole('listitem',{name:edit}).getByRole('radio',{name,exact:true});
     await page.getByRole('link',{name:'Ask the builder'}).click();
     await page.getByRole('button',{name:'Review with Claude Code'}).click();
+    const step = name => page.getByRole('navigation',{name:'Review steps'}).getByRole('button',{name}).click();
+    await step(/Resume edits/);
     await page.getByText('Your contribution',{exact:true}).first().waitFor({state:'attached'});
     assert.equal(await page.getByRole('listitem',{name:'Acme Widgets · Bullet 1'}).locator('del').first().innerText(),'Cut deploy time from 40 to 12 minutes');
     assert.equal(await choice('Acme Widgets · Bullet 1','Leave out').isChecked(), true);
@@ -89,6 +91,7 @@ test('job review, interactive answer, document autosave, exports and independent
     await page.getByRole('button',{name:'Revise with Claude Code'}).click();
     await page.waitForFunction(() => document.querySelector('[aria-describedby=question]').value === '');
     assert.match(readFileSync(join(dir,'prompt'),'utf8'), /A service/);
+    await step(/Resume edits/);
     assert.equal(await page.getByRole('radio',{name:'Keep',exact:true,checked:true}).count(),1);
     assert.equal(readFileSync(file,'utf8'),original);
     await page.getByRole('button',{name:'Save application'}).click();
@@ -108,6 +111,7 @@ test('job review, interactive answer, document autosave, exports and independent
     assert.equal(Buffer.from(await (await fetch(path + '/letter.pdf')).arrayBuffer()).subarray(0,4).toString(),'%PDF');
     assert.equal(readFileSync(file,'utf8'),original);
     await page.getByRole('link',{name:'Outreach'}).click();
+    await page.getByRole('button',{name:/The email/}).click();
     assert.equal(await page.getByRole('textbox',{name:'Message'}).inputValue(),'Hi team');
     const rewrite = { ...reply.edits[3], text:'Reduced deploy time from 40 to 12 minutes', emphasis:'40 to 12 minutes', measure:'40 to 12 minutes' };
     writeFileSync(join(dir,'reply.json'), JSON.stringify({...reply, edits:[rewrite],letter:'',outreach:''}));

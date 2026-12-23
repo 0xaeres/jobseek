@@ -255,7 +255,8 @@ test('failed file copy leaves no partial destination', t => {
 test('packageApp requires both Playwright packages in the bundle', async t => {
   const root = temporary(t);
   const bundle = join(root, 'Jobseek.app');
-  const fakePackager = async () => [root];
+  let options;
+  const fakePackager = async given => { options = given; return [root]; };
   const pack = () => packageApp(join(root, 'empty'), root, fakePackager);
   for (const name of ['playwright', 'playwright-core']) {
     await assert.rejects(pack(), error => error.path?.endsWith('/' + name + '/package.json'));
@@ -264,6 +265,7 @@ test('packageApp requires both Playwright packages in the bundle', async t => {
     writeFileSync(join(dir, 'package.json'), '{}');
   }
   assert.equal(await pack(), bundle);
+  assert.equal(readFileSync(options.icon).subarray(0, 4).toString(), 'icns');
 });
 
 function buildBundle(work, version = 'new') {

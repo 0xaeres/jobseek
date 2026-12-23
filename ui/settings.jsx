@@ -1,29 +1,25 @@
 import { useState } from 'react'
 import { X } from 'lucide-react'
 import { Button } from './components/button'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './components/card'
 import { Input } from './components/input'
 import { Select } from './components/select'
 import { openGmailSettings } from './connection'
 import { Choice, Loading, Page, Problem } from './parts'
 import { Check, PreferencesForm } from './preferences'
-import { gmail, preferences, providers, savePreferences, setHourly, setProvider, setTheme, useHourly, useProvider, useResource, useTheme } from './state'
+import { gmail, preferences, providers, savePreferences, setHourly, setProvider, useHourly, useProvider, useResource } from './state'
 import { companyName, count } from './text'
 
 const sources = { greenhouse: 'Greenhouse', lever: 'Lever', ashby: 'Ashby' }
 
 function Section({ title, help, children }) {
-  return <section className="grid gap-x-10 gap-y-4 border-t py-7 md:grid-cols-[220px_minmax(0,1fr)]">
-    <div><h2 className="text-base font-semibold">{title}</h2><p className="mt-1 text-sm text-muted-foreground">{help}</p></div>
-    <div className="min-w-0">{children}</div>
-  </section>
+  return <Card as="section" aria-label={title}><CardHeader><CardTitle>{title}</CardTitle><CardDescription>{help}</CardDescription></CardHeader><CardContent>{children}</CardContent></Card>
 }
 
 export function Settings() {
   const { data: prefs, error } = useResource(preferences)
   const waiting = error ? <Problem retry={preferences.load}>{error}</Problem> : <Loading label="Loading preferences" rows={4}/>
-  return <Page title="Settings">
-    <Section title="Appearance" help="The resume always prints on white.">
-      <Choice label="Appearance" options={{ system: 'Match system', light: 'Light', dark: 'Dark' }} value={useTheme()} onChange={setTheme}/></Section>
+  return <Page title="Settings"><div className="grid max-w-[760px] gap-6">
     <Section title="Assistant" help="Used for tailoring, letters, fit checks, startup search and next steps. It uses your own login.">
       <Choice label="Assistant" options={providers} value={useProvider()} onChange={setProvider}/></Section>
     <Section title="Search preferences" help="These decide which roles are kept and how they are ranked.">
@@ -33,7 +29,7 @@ export function Settings() {
       <Check role="switch" checked={useHourly()} onChange={e => setHourly(e.target.checked)}>Look for new roles every hour while Jobseek is open</Check>
       <p className="mt-1 text-sm text-muted-foreground">New roles wait behind a button in Jobs, so the list never moves by itself.</p></Section>
     <Section title="Gmail" help="Optional. Sends an application email with the PDF attached after you review it."><Gmail/></Section>
-  </Page>
+  </div></Page>
 }
 
 function Boards({ boards }) {
@@ -59,11 +55,11 @@ function Boards({ boards }) {
       <Button type="submit" variant="outline" disabled={state.busy}>Add board</Button>
     </form>
     {state.error ? <Problem>{state.error}</Problem> : <p role="status" className="text-sm text-muted-foreground">{state.text ?? count(boards.length, 'board') + '.'}</p>}
-    <ul className="grid gap-x-8 sm:grid-cols-2">{boards.map(board => {
+    <ul className="flex flex-wrap gap-2">{boards.map(board => {
       const [service, slug] = board.split(':')
-      return <li key={board} className="flex h-9 items-center gap-2 border-b text-sm">
+      return <li key={board} className="flex h-9 max-w-full items-center gap-1 rounded-full bg-raised pr-1 pl-3.5 text-sm">
         <span className="min-w-0 flex-1 truncate">{companyName(slug)} <span className="text-muted-foreground">{sources[service]}</span></span>
-        <Button variant="ghost" size="icon-sm" disabled={state.busy || boards.length === 1} aria-label={`Remove ${companyName(slug)}`} title={`Remove ${companyName(slug)}`}
+        <Button variant="ghost" size="icon-xs" className="rounded-full" disabled={state.busy || boards.length === 1} aria-label={`Remove ${companyName(slug)}`} title={`Remove ${companyName(slug)}`}
           onClick={() => save(boards.filter(b => b !== board), `${companyName(slug)} removed.`)}><X/></Button></li>
     })}</ul>
   </div>

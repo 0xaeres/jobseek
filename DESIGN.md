@@ -1,14 +1,18 @@
 # Jobseek design
 
-A precise, calm desktop tool for focused half-hour sessions. The memorable part is the reader: a posting set like a well-made document, with the reasons for its rank beside it.
+A calm, dark desktop tool for focused half-hour sessions. Every screen answers one question first: what should I do next? Detail is there when asked for.
+
+## Guidance
+
+`ui/next.js` decides the next step from stored data, and is the only place that does. Today shows the first step large and up to four more below it. The same step appears on an application's row and in the card at the top of its Overview. A screen has one filled button, and it is that step. When nothing is needed, the screen says so.
 
 ## Structure
 
-One React root (`ui/app.jsx`) owns the window: a 208px rail with Jobs, Applications, Resume and Skill insights, and Settings at the bottom. The rail becomes icons below 900px and a bottom bar below 640px. Views use hash routes. The app opens Jobs the first time and the last view after that. Without a profile it opens the first-run screen. Cmd or Ctrl+K opens the command menu.
+One React root (`ui/app.jsx`) owns the window: a 224px rail with Today, Jobs, Applications, Resume and Skill insights, and Settings at the bottom. The rail becomes icons below 900px and a bottom bar below 640px. Views use hash routes. The app always opens Today. Without a profile it opens the first-run screen. Cmd or Ctrl+K opens the command menu.
 
 - Jobs: a ranked list beside the reader, each scrolling alone. Below 900px they take turns. New roles wait behind a button, so rows never move under the pointer.
-- Applications: grouped by status, due follow-ups first. One application has a page with a route for each tab: Overview, Resume, Cover letter and Outreach.
-- New application and Ask the builder: one review page, in the order summary, requirements and evidence, the assistant's question, resume edits, letter, email. The save bar stays in view and nothing is written before it is used. A review is kept until it is saved, discarded or the app closes.
+- Applications: grouped by status, due follow-ups first. One application has a page with a route for each tab: Overview, Resume, Cover letter and Outreach. Each tab shows where its document stands. Outreach opens at its first unfinished step and closed steps say what they hold.
+- New application and Ask the builder: one review, a step at a time: your fit and the assistant's question, resume edits, letter, email, save. The bar with Next and Save stays in view and nothing is written before Save is used. A review is kept until it is saved, discarded or the app closes.
 - Skill insights: grouped by what to do about each gap.
 - Resume: the editor beside the printed pages, each scrolling alone. Below 900px they take turns with a switch. A new profile starts with CV import instead (`ui/imports.jsx`).
 
@@ -26,18 +30,22 @@ The preview (`ui/pages.jsx`) lays out the same HTML as the PDF in columns the si
 
 ## Colour
 
-Ink and cobalt, in OKLCH. `ui/theme.css` is the only place colours are defined, for light and dark. Cobalt marks primary actions, the current selection, focus and links, and nothing else. Green marks met evidence, amber marks what to check, red marks problems. The resume stays on white paper in both modes. Text contrast is at least 4.5:1, checked in `test/e2e`.
+Near-black neutrals with a trace of green, and one emerald accent, in OKLCH. `ui/theme.css` is the only place colours are defined. There is no light theme. Emerald marks the primary action, the current selection, focus, links and what is met or ready. Amber marks what to check or what is due, red marks problems. The resume stays on white paper. Text contrast is at least 4.5:1, checked in `test/e2e`.
 
 ## Type and shape
 
-System sans at 12, 13, 14, 16, 19 and 23px, in rem. Body is 14px. The reader is 15px with a 68ch measure and 1.6 line height. Weights are 400, 500 and 600. Scores, dates and counts use tabular numerals. Sentence case everywhere.
+System sans at 12, 13, 14, 16, 20 and 26px, in rem. Body is 14px. The reader is 15px with a 68ch measure and 1.6 line height. Weights are 400, 500 and 600. Scores, dates and counts use tabular numerals. Sentence case everywhere.
 
-Controls have a 6px radius. Only floating surfaces use 10px and a shadow. Hairlines and spacing separate regions. Avoid cards inside cards, coloured side borders, labels above headings, gradients and groups of badges. Icons are Lucide at 16px.
+Controls are 36px high with an 8px radius. Cards use 12px, a hairline and no shadow, with 20 to 24px inside and 24px between them. Only floating surfaces have a shadow. A card holds one task or one list, never another card. A badge holds a state or a score, never decoration. Avoid coloured side borders, labels above headings and gradients. Icons are Lucide at 16 to 18px.
 
 Motion lasts 160ms, eases out and only shows a change of state. It stops under reduced motion.
 
 ## Components
 
-shadcn-style Base UI components live in `ui/components`. Shared states (loading, problem, offline, provider progress) live in `ui/parts.jsx`. An error names the problem and offers the recovery. A provider call names its assistant, shows elapsed time and keeps running when the view changes.
+shadcn-style Base UI components live in `ui/components`, including Card and Badge. Shared states (loading, problem, offline, provider progress) live in `ui/parts.jsx`. An error names the problem and offers the recovery. A provider call names its assistant, shows elapsed time and keeps running when the view changes.
 
 Changed words in a resume edit are struck through or underlined, so colour is never the only sign. An unsupported sentence is marked where it stands, with its reason and actions beside it, or below the text when there is no room (`ui/writing.jsx`). Each claim is confirmed on its own.
+
+## App icon
+
+The J mark in dark ink on an emerald tile. `public/icon.svg` is the browser icon, `desktop/icon.icns` the installed app and `desktop/icon.png` the Dock icon of a development run.

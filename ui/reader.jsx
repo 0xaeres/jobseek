@@ -1,17 +1,17 @@
-import { ArrowLeft, Bookmark, BookmarkCheck, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Bookmark, BookmarkCheck, CalendarDays, Check, ExternalLink as Out, Laptop, MapPin, Sparkles, TriangleAlert, X } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
-import { Button } from './components/button'
-import { ExternalLink, Loading, Problem, Skeleton, TaskStatus } from './parts'
+import { Button, buttonVariants } from './components/button'
+import { Card, CardContent, CardHeader, CardTitle } from './components/card'
+import { Loading, MatchBadge, Monogram, Problem, Skeleton, TaskStatus } from './parts'
 import { blocks } from './posting'
 import { api, navigate, providers, run, useProvider, useTask } from './state'
-import { age, companyName, day, sentence, whereabouts } from './text'
+import { age, companyName, day, httpsUrl, sentence, whereabouts } from './text'
 
-const bands = { strong: 'Strong match', possible: 'Possible match', stretch: 'Stretch' }
 const parts = [['role', 'Role', 30], ['skills', 'Skills', 25], ['experience', 'Experience', 15], ['geography', 'Location', 12], ['employer', 'Employer', 10], ['freshness', 'Freshness', 8]]
 const verdicts = { apply: 'Worth applying', stretch: 'A stretch, but possible', skip: 'Probably not worth your time' }
 const workplaces = { remote: 'Remote', hybrid: 'Hybrid', onsite: 'On-site' }
 
-export function Reader({ id, job, onSave, onDismiss }) {
+export function Reader({ id, job, started, onSave, onDismiss }) {
   const [full, setFull] = useState(null)
   const [error, setError] = useState('')
   const provider = useProvider()
@@ -30,45 +30,50 @@ export function Reader({ id, job, onSave, onDismiss }) {
     ? <Problem retry={load}>{error === 'Listing not found' ? 'This role is no longer stored. Choose another from the list.' : error}</Problem>
     : <Loading label="Loading the role" className="h-20" rows={4}/>}</div>
 
-  const facts = [whereabouts(role.location) || 'Location not given', workplaces[role.workplace], role.date ? `Posted ${day(role.date)}, ${age(role.date).toLowerCase()}` : 'Date not given'].filter(Boolean)
-  return <article className="@container px-5 pt-5 pb-16 sm:px-8 rail:pt-7">
-    <a href="#/jobs" className="link mb-4 inline-flex items-center gap-1.5 text-sm rail:hidden"><ArrowLeft size={16}/>All roles</a>
+  const facts = [[MapPin, whereabouts(role.location) || 'Location not given'], [Laptop, workplaces[role.workplace]], [CalendarDays, role.date ? `Posted ${day(role.date)}, ${age(role.date).toLowerCase()}` : 'Date not given']].filter(([, text]) => text)
+  const warnings = [role.status === 'closed' && 'This role is no longer on the job board.', role.status === 'unknown' && 'This role has not been confirmed in the last day. Open the original posting before you apply.',
+    role.eligibility === 'uncertain' && 'Check that it accepts applicants in India.'].filter(Boolean)
+  const url = httpsUrl(role.url)
+  return <article className="@container px-5 pt-6 pb-20 sm:px-10 rail:pt-9">
+    <a href="#/jobs" className="link mb-5 inline-flex items-center gap-1.5 text-sm rail:hidden"><ArrowLeft size={16}/>All roles</a>
     <header>
-      <h2 className="max-w-[34ch] text-2xl leading-tight font-semibold tracking-tight text-balance wrap-anywhere">{role.title}</h2>
-      <p className="mt-1.5 text-lg">{companyName(role.company)}</p>
-      <p className="mt-1 text-muted-foreground tabular-nums">{facts.slice(0, -1).join(' · ')} · <span className="whitespace-nowrap">{facts.at(-1)} · <ExternalLink href={role.url}>Original posting</ExternalLink></span></p>
-      {role.status === 'closed' && <p className="mt-2 text-caution">This role is no longer on the job board.</p>}
-      {role.status === 'unknown' && <p className="mt-2 text-caution">This role has not been confirmed in the last day. Open the original posting before you apply.</p>}
-      {role.eligibility === 'uncertain' && <p className="mt-2 text-caution">Check that it accepts applicants in India.</p>}
-      <div className="mt-5 flex flex-wrap items-center gap-2">
-        <Button onClick={() => navigate('applications/new/' + id)}>Tailor application</Button>
-        <Button variant="outline" aria-pressed={!!role.saved} onClick={() => onSave(role)}>{role.saved ? <BookmarkCheck/> : <Bookmark/>}{role.saved ? 'Saved' : 'Save'}</Button>
-        <Button variant="outline" onClick={() => onDismiss(role)}><X/>Dismiss</Button>
-        <Button variant="outline" disabled={task.running} onClick={() => check(provider)}>Check my fit with {providers[provider]}</Button>
+      <div className="flex items-center gap-3"><Monogram name={companyName(role.company)} className="size-10"/><p className="text-lg font-medium">{companyName(role.company)}</p>
+        {url && <a href={url} target="_blank" rel="noreferrer" className={buttonVariants({ variant: 'ghost', size: 'sm', className: 'ml-auto text-muted-foreground' })}><Out/>Original posting</a>}</div>
+      <h2 className="mt-4 max-w-[34ch] text-2xl leading-tight font-semibold tracking-tight text-balance wrap-anywhere">{role.title}</h2>
+      <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-1.5 text-muted-foreground tabular-nums">{facts.map(([Icon, text]) => <li key={text} className="flex items-center gap-1.5"><Icon size={16} className="shrink-0"/>{text}</li>)}</ul>
+      {warnings.length > 0 && <ul className="mt-4 grid max-w-[68ch] gap-1.5 rounded-lg bg-caution-wash px-4 py-3 text-caution">{warnings.map(text => <li key={text} className="flex gap-2"><TriangleAlert size={16} className="mt-0.5 shrink-0"/>{text}</li>)}</ul>}
+      <div className="mt-6 flex flex-wrap items-center gap-2">
+        {started ? <a href={'#/applications/' + started.slug} className={buttonVariants({ size: 'lg' })}>Open your application<ArrowRight/></a>
+          : <Button size="lg" onClick={() => navigate('applications/new/' + id)}>Tailor application<ArrowRight/></Button>}
+        <Button variant="outline" size="icon-lg" aria-pressed={!!role.saved} aria-label={role.saved ? 'Saved' : 'Save'} title={role.saved ? 'Saved. Click to remove (s)' : 'Save for later (s)'} className="aria-pressed:text-primary" onClick={() => onSave(role)}>{role.saved ? <BookmarkCheck/> : <Bookmark/>}</Button>
+        <Button variant="outline" size="icon-lg" aria-label="Dismiss" title="Dismiss (x)" onClick={() => onDismiss(role)}><X/></Button>
       </div>
       {error && <div className="mt-4"><Problem retry={load}>{error}</Problem></div>}
     </header>
 
-    <div className="mt-8 grid gap-x-10 gap-y-8 @min-[760px]:grid-cols-[minmax(0,68ch)_minmax(190px,1fr)]">
-      {job && <aside aria-label="Why it ranks here" className="@min-[760px]:col-start-2 @min-[760px]:row-span-2 @min-[760px]:row-start-1">
-        <h3 className="text-base font-semibold">Why it ranks here</h3>
-        <p className="mt-1 text-lg tabular-nums">{bands[job.band]}, {job.score} of 100</p>
-        <ul className="mt-3 grid max-w-[60ch] gap-2 text-base">{job.reasons.map(reason => <li key={reason}>{sentence(reason)}</li>)}</ul>
-        <details className="score mt-3 @min-[760px]:mt-5"><summary className="text-sm @min-[760px]:hidden">Score by part</summary>
-        <table className="w-full max-w-[320px] text-sm tabular-nums">
+    <div className="mt-9 grid items-start gap-x-10 gap-y-9 @min-[760px]:grid-cols-[minmax(0,68ch)_minmax(240px,1fr)]">
+      {job && <Card as="aside" aria-label="Why it ranks here" className="@min-[760px]:col-start-2 @min-[760px]:row-start-1">
+        <CardHeader className="flex flex-wrap items-center justify-between gap-2 sm:px-5"><CardTitle as="h3" className="text-base">Why it ranks here</CardTitle><MatchBadge job={job} long/></CardHeader>
+        <CardContent className="sm:px-5">
+        <ul className="grid max-w-[60ch] gap-2.5">{job.reasons.map(reason => <li key={reason} className="flex gap-2"><Reason text={reason}/><span className="min-w-0">{sentence(reason)}</span></li>)}</ul>
+        <details className="mt-4 text-sm"><summary className="text-muted-foreground">Score by part</summary>
+        <table className="mt-2 w-full tabular-nums">
           <caption className="sr-only">Score by part</caption>
-          <thead><tr className="border-b text-left text-muted-foreground"><th scope="col" className="py-1 font-normal">Part</th><th scope="col" className="py-1 text-right font-normal">Points</th></tr></thead>
+          <thead className="sr-only"><tr><th scope="col">Part</th><th scope="col">Points</th></tr></thead>
           <tbody>{parts.map(([key, label, most]) => <tr key={key} className="border-b last:border-0">
-            <th scope="row" className="py-1 text-left font-normal">{label}</th>
-            <td className="py-1 text-right">{Math.round(job.components[key])} <span className="text-muted-foreground">of {most}</span></td></tr>)}</tbody>
+            <th scope="row" className="py-1.5 text-left font-normal">{label}</th>
+            <td className="py-1.5 text-right">{Math.round(job.components[key])} <span className="text-muted-foreground">of {most}</span></td></tr>)}</tbody>
         </table></details>
-      </aside>}
+        <div className="mt-5 border-t pt-4">
+          <Button variant="outline" size="sm" className="w-full" disabled={task.running} onClick={() => check(provider)}><Sparkles/>Check my fit with {providers[provider]}</Button>
+        </div></CardContent>
+      </Card>}
 
-      <div className="min-w-0 max-w-[68ch] @min-[760px]:col-start-1">
-        {(task.running || task.error || task.value) && <section aria-label="Your fit" className="mb-8 border-b pb-8">
+      <div className="min-w-0 max-w-[68ch] @min-[760px]:col-start-1 @min-[760px]:row-start-1">
+        {(task.running || task.error || task.value) && <Card as="section" aria-label="Your fit" className="mb-9"><CardContent>
           <TaskStatus task={task} doing="Checking your fit" start={check}/>
           {task.value && !task.running && !task.error && <Fit fit={task.value}/>}
-        </section>}
+        </CardContent></Card>}
         <section aria-label="Posting" className="text-[0.9375rem] leading-[1.6] wrap-anywhere">
           {!posting ? !error && <div className="grid gap-3" aria-busy="true">{['w-1/3', 'w-full', 'w-11/12', 'w-full', 'w-2/3', 'w-full', 'w-5/6'].map((w, i) => <Skeleton key={i} className={'h-4 ' + w}/>)}</div>
             : posting.length ? <Blocks posting={posting}/>
@@ -78,6 +83,14 @@ export function Reader({ id, job, onSave, onDismiss }) {
     </div>
   </article>
 }
+
+// Reasons that count against a role are marked, so the list can be skimmed.
+function against(text) {
+  const [, have, asked] = /^([\d.]+) years of work history for (\d+) years/.exec(text) ?? []
+  const [, skills] = /^Matching skills: (.+)/.exec(text) ?? []
+  return /^(Verify|No |Outside|Location unknown)/.test(text) || Number(have) < Number(asked) || !!skills && skills.split(', ').every(skill => skill.endsWith(' (skills list)'))
+}
+const Reason = ({ text }) => against(text) ? <TriangleAlert size={16} className="mt-0.5 shrink-0 text-caution"/> : <Check size={16} className="mt-0.5 shrink-0 text-good"/>
 
 // Every string is rendered as a text node.
 export const Blocks = ({ posting }) => posting.map((block, i) => block.type === 'heading' ? <h3 key={i} className="mt-7 mb-2 text-lg font-semibold first:mt-0">{block.text}</h3>

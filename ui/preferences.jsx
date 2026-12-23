@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { Button } from './components/button'
+import { Card, CardContent } from './components/card'
 import { Input } from './components/input'
 import { Select } from './components/select'
-import { Problem } from './parts'
+import { chip, Problem } from './parts'
 import { savePreferences } from './state'
 import { companyName, companySlug } from './text'
 
@@ -14,7 +15,7 @@ export function Employers({ value, onChange }) {
     <legend className="mb-2 text-sm font-medium">Where do you want to work?</legend>
     <div className="flex flex-wrap gap-2">
       {Object.entries(employers).map(([key, label]) =>
-        <label key={key} className="flex h-8 items-center gap-2 rounded-md border border-input bg-card px-2.5 text-sm transition-colors hover:bg-rail has-checked:border-primary has-checked:bg-wash">
+        <label key={key} className={chip}>
           <input type="radio" name="employer" value={key} checked={value === key} onChange={() => onChange(key)}/>{label}
         </label>)}
     </div>
@@ -22,11 +23,11 @@ export function Employers({ value, onChange }) {
 }
 
 export function Check({ children, ...props }) {
-  return <label className="flex min-h-6 items-center gap-2 text-sm"><input type="checkbox" className="size-4" {...props}/>{children}</label>
+  return <label className="flex min-h-7 items-center gap-2.5 text-sm"><input type="checkbox" className="size-4" {...props}/>{children}</label>
 }
 
 function Text({ label, hint, ...props }) {
-  return <label className="grid gap-1 text-sm font-medium">{label}
+  return <label className="grid gap-1.5 text-sm font-medium">{label}
     <Input className="font-normal" {...props}/>
     {hint && <span className="text-xs font-normal text-muted-foreground">{hint}</span>}
   </label>
@@ -50,7 +51,7 @@ export function PreferencesForm({ prefs, full, onSaved }) {
       onSaved?.()
     } catch (error) { setState({ error: error.message }) }
   }
-  return <form onSubmit={save} className="grid gap-4">
+  return <form onSubmit={save} className="grid gap-5">
     <Employers value={draft.employerType} onChange={employerType => { setState({}); setDraft({ ...draft, employerType }) }}/>
     {full && <div className="grid gap-1">
       <Check checked={draft.preferYC} onChange={set('preferYC')}>Prefer YC companies</Check>
@@ -59,7 +60,7 @@ export function PreferencesForm({ prefs, full, onSaved }) {
     {full && <Text label="Kinds of role" value={draft.roleFamilies} onChange={set('roleFamilies')} required hint="Separate with commas. Only matching roles are kept."/>}
     {full && <Text label="Preferred title terms" value={draft.roles} onChange={set('roles')} maxLength={300} placeholder="platform, retrieval" hint="These raise a role in the ranking. Leave blank for none."/>}
     <Text label="Locations" value={draft.locations} onChange={set('locations')} hint="Separate with commas."/>
-    <label className="grid gap-1 text-sm font-medium">Workplace
+    <label className="grid gap-1.5 text-sm font-medium">Workplace
       <Select value={draft.workplace} onChange={set('workplace')}>
         <option value="any">Any</option><option value="remote">Remote</option><option value="hybrid">Hybrid</option><option value="onsite">On-site</option>
       </Select>
@@ -81,10 +82,10 @@ export function FirstVisit({ prefs }) {
     if (!draft.employerType) return setError('Choose one of the four options. No preference is fine.')
     try { await savePreferences(draft) } catch (err) { setError(err.message) }
   }
-  return <form onSubmit={save} className="grid max-w-[560px] gap-5 px-5 py-10 sm:px-8">
+  return <div className="mx-auto max-w-[640px] px-5 py-12 sm:px-8"><Card><CardContent className="sm:p-8"><form onSubmit={save} className="grid gap-6">
     <div>
       <h2 className="text-xl font-semibold tracking-tight">Before the first search</h2>
-      <p className="mt-1 text-muted-foreground">This changes how roles are ranked. Nothing is hidden, and you can change it at any time.</p>
+      <p className="mt-2 text-muted-foreground">This changes how roles are ranked. Nothing is hidden, and you can change it at any time.</p>
     </div>
     <Employers value={draft.employerType} onChange={employerType => { setError(''); setDraft({ ...draft, employerType }) }}/>
     <div className="grid gap-1">
@@ -92,6 +93,6 @@ export function FirstVisit({ prefs }) {
       <Check checked={draft.preferRecentlyFunded} onChange={e => setDraft({ ...draft, preferRecentlyFunded: e.target.checked })}>Prefer recently funded companies</Check>
     </div>
     {error && <Problem>{error}</Problem>}
-    <Button type="submit" className="justify-self-start">Save and find roles</Button>
-  </form>
+    <Button type="submit" size="lg" className="justify-self-start">Save and find roles</Button>
+  </form></CardContent></Card></div>
 }

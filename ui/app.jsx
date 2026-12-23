@@ -1,7 +1,6 @@
 import { Autocomplete } from '@base-ui/react/autocomplete'
-import { BriefcaseBusiness, ChartNoAxesColumn, FileText, Files, Moon, Search, Settings as Gear, Sun } from 'lucide-react'
+import { BriefcaseBusiness, ChartNoAxesColumn, FileText, Files, Keyboard, ListChecks, Search, Settings as Gear } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { Button } from './components/button'
 import { Dialog } from './components/dialog'
 import { Application } from './application'
 import { Applications } from './applications'
@@ -12,35 +11,34 @@ import { Insights } from './insights'
 import { Jobs } from './jobs'
 import { MasterReview, NewApplication } from './reviewing'
 import { Settings } from './settings'
-import { applications, isDark, navigate, refreshJobs, setTheme, start, useResource, useRoute, useTheme } from './state'
+import { applications, navigate, refreshJobs, shortcutsOpen, start, useResource, useRoute } from './state'
+import { Today } from './today'
 import { cn } from './utils'
 
 const ApplicationViews = ({ detail, tab }) => !detail ? <Applications/> : detail === 'new' ? <NewApplication jobId={tab}/> : <Application slug={detail} tab={tab}/>
 const views = {
+  today: ['Today', ListChecks, Today],
   jobs: ['Jobs', BriefcaseBusiness, Jobs], applications: ['Applications', Files, ApplicationViews], resume: ['Resume', FileText, Editor],
   insights: ['Skill insights', ChartNoAxesColumn, Insights], settings: ['Settings', Gear, Settings]
 }
 
+export const Logo = props => <svg viewBox="0 0 64 64" aria-hidden="true" {...props}><rect width="64" height="64" rx="15" fill="var(--accent)"/>
+  <g transform="translate(19 17)" fill="var(--on-accent)"><path d="M1 1h23v17a11 11 0 0 1-22 0h6a5 5 0 0 0 10 0V7H1z"/><path d="M1 10h12v4H1z"/></g></svg>
+
 function Rail({ current }) {
-  const dark = isDark(useTheme())
-  const title = dark ? 'Switch to light mode' : 'Switch to dark mode'
-  return <div className="flex shrink-0 bg-rail max-sm:order-2 max-sm:h-14 max-sm:border-t sm:w-14 sm:flex-col sm:border-r sm:p-2 rail:w-52 rail:p-3">
-    <div className="mb-5 flex h-8 items-center gap-2 px-2 text-lg font-semibold tracking-tight max-sm:hidden max-rail:justify-center">
-      <svg width="16" height="18" viewBox="0 0 26 30" aria-hidden="true"><path fill="currentColor" d="M1 1h23v17a11 11 0 0 1-22 0h6a5 5 0 0 0 10 0V7H1z"/><path stroke="currentColor" strokeWidth="4" d="M1 12h12"/></svg>
+  return <div className="flex shrink-0 bg-rail max-sm:order-2 max-sm:h-15 max-sm:border-t sm:w-16 sm:flex-col sm:border-r sm:p-3 rail:w-56 rail:p-4">
+    <div className="mb-7 flex h-9 items-center gap-2.5 px-1 text-lg font-semibold tracking-tight max-sm:hidden max-rail:justify-center">
+      <Logo className="size-7 shrink-0"/>
       <span className="max-rail:sr-only">Jobseek</span>
     </div>
-    <nav aria-label="Main" className="flex flex-1 max-sm:justify-around sm:flex-col sm:gap-0.5">
+    <nav aria-label="Main" className="flex flex-1 max-sm:justify-around sm:flex-col sm:gap-1">
       {Object.entries(views).map(([key, [label, Icon]]) => <a key={key} href={'#/' + key} title={label}
         aria-current={current === key ? 'page' : undefined}
-        className={cn('flex items-center gap-2.5 rounded-md text-base transition-colors max-sm:my-1.5 max-sm:w-14 max-rail:justify-center sm:h-8 rail:px-2',
-          key === 'settings' && 'sm:mt-auto', current === key ? 'bg-wash font-medium text-primary' : 'text-foreground hover:bg-muted')}>
-        <Icon size={16}/><span className="max-rail:sr-only">{label}</span>
+        className={cn('flex items-center gap-3 rounded-lg text-base transition-colors max-sm:my-2 max-sm:w-13 max-rail:justify-center sm:h-9 rail:px-3',
+          key === 'settings' && 'sm:mt-auto', current === key ? 'bg-wash font-medium text-primary' : 'text-muted-foreground hover:bg-muted hover:text-foreground')}>
+        <Icon size={18}/><span className="max-rail:sr-only">{label}</span>
       </a>)}
     </nav>
-    <div className="mt-1 max-sm:hidden max-rail:flex max-rail:justify-center">
-      <Button variant="ghost" className="rail:w-full rail:justify-start rail:gap-2.5 rail:px-2 rail:text-base rail:font-normal max-rail:w-10" title={title} aria-label={title}
-        onClick={() => setTheme(dark ? 'light' : 'dark')}>{dark ? <Sun/> : <Moon/>}<span className="max-rail:hidden">{dark ? 'Light mode' : 'Dark mode'}</span></Button>
-    </div>
   </div>
 }
 
@@ -49,13 +47,12 @@ function CommandMenu({ open, setOpen }) {
 }
 function Commands({ close }) {
   const { data = [] } = useResource(applications)
-  const dark = isDark(useTheme())
   const groups = [
     { value: 'Go to', items: Object.entries(views).map(([key, [label, icon]]) => ({ value: key, label, icon, run: () => navigate(key) })) },
     { value: 'Actions', items: [
       { value: 'find', label: 'Find jobs', icon: Search, run: () => { navigate('jobs'); refreshJobs() } },
       { value: 'new', label: 'New application', icon: FileText, run: () => navigate('applications/new') },
-      { value: 'theme', label: dark ? 'Use light mode' : 'Use dark mode', icon: dark ? Sun : Moon, run: () => setTheme(dark ? 'light' : 'dark') }
+      { value: 'shortcuts', label: 'Keyboard shortcuts in Jobs', icon: Keyboard, run: () => { navigate('jobs'); shortcutsOpen.set(true) } }
     ] },
     { value: 'Recent applications', items: data.slice(0, 6).map(({ slug, title, company }) =>
       ({ value: slug, label: [title, company].filter(Boolean).join(', ') || slug, icon: Files, run: () => navigate('applications/' + slug) })) }

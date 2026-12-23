@@ -9,7 +9,7 @@ const shown = createStore(false)
 export const openGmailSettings = () => shown.set(true)
 
 export function GmailSettings() {
-  return <Dialog open={useStore(shown)} onOpenChange={open => shown.set(open)} title="Gmail settings" className="max-h-[80vh] overflow-y-auto p-5"><Connection/></Dialog>
+  return <Dialog open={useStore(shown)} onOpenChange={open => shown.set(open)} title="Gmail settings" className="max-h-[80vh] overflow-y-auto p-6"><Connection/></Dialog>
 }
 
 async function client(file) {
@@ -64,7 +64,7 @@ function Connection() {
         <li>Configure <ExternalLink href="https://console.cloud.google.com/auth/overview">Google Auth Platform</ExternalLink>. In testing, add your Gmail address as a test user.</li>
         <li>Create a <ExternalLink href="https://console.cloud.google.com/auth/clients">Desktop app OAuth client</ExternalLink> and download its JSON file.</li>
       </ol>
-      <label className="grid w-full gap-1 text-sm font-medium">{configured ? 'Desktop client saved. Choose a file only to replace it.' : 'Desktop client JSON'}
+      <label className="grid w-full gap-1.5 text-sm font-medium">{configured ? 'Desktop client saved. Choose a file only to replace it.' : 'Desktop client JSON'}
         <Input type="file" accept=".json,application/json" className="font-normal" onChange={e => setFile(e.target.files[0] ?? null)}/></label>
       <p className="text-sm text-muted-foreground">Jobseek keeps the client details and refresh token in a private file on this computer. Testing mode can require weekly sign-in.</p>
     </>}

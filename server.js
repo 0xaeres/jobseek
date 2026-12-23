@@ -47,7 +47,7 @@ const READERS = {
   '/pdf.mjs': 'pdfjs-dist/build/pdf.min.mjs',
   '/pdf.worker.mjs': 'pdfjs-dist/build/pdf.worker.min.mjs'
 };
-const STATIC = { '/studio.js': 'text/javascript; charset=utf-8', '/theme.css': 'text/css; charset=utf-8' };
+const STATIC = { '/studio.js': 'text/javascript; charset=utf-8', '/theme.css': 'text/css; charset=utf-8', '/icon.svg': 'image/svg+xml' };
 
 const LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i;
 

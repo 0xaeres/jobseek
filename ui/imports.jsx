@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { Upload } from 'lucide-react'
 import { Button } from './components/button'
+import { Card, CardContent } from './components/card'
 import { Input } from './components/input'
 import { Textarea } from './components/textarea'
 import { extractCV } from './cv'
@@ -69,7 +70,7 @@ export function Import({ item, doc, first, replaces, done }) {
   }
   if (item.draft) return <Page title={title}>
     <p className="max-w-[68ch] text-muted-foreground">Compare it with your original. {first && !replaces ? 'Nothing is saved yet.' : 'Saving replaces your current master resume. Saved applications keep their own copies.'}</p>
-    <iframe srcDoc={item.html} sandbox="" title="Imported resume preview" className="mt-5 h-[60dvh] w-full rounded-md border bg-(--sheet)"/>
+    <iframe srcDoc={item.html} sandbox="" title="Imported resume preview" className="mt-5 h-[60dvh] w-full rounded-xl border bg-(--sheet)"/>
     {state.error && <div className="mt-4"><Problem>{state.error}</Problem></div>}
     <div className="mt-5 flex flex-wrap gap-2"><Button disabled={state.busy} onClick={save}>{state.busy ? 'Saving…' : first ? 'Create profile' : 'Replace master resume'}</Button>
       <Button variant="outline" disabled={state.busy} onClick={() => { forget('import:' + item.id); put({ draft: null }) }}>Back to the text</Button>{cancel}</div>
@@ -77,14 +78,14 @@ export function Import({ item, doc, first, replaces, done }) {
   if (item.reading) return <Page title={title}><p className="mb-4 text-muted-foreground">Reading {item.name}…</p><Loading label={'Reading ' + item.name} rows={3}/><div className="mt-5">{cancel}</div></Page>
   if (item.error) return <Page title={title}>{field}<Problem action={<Button size="sm" onClick={choose}>Choose another file</Button>}>{item.name}: {item.error}</Problem><div className="mt-5">{cancel}</div></Page>
   return <Page title={title}>
-    <form className="grid max-w-[68ch] gap-5" onSubmit={e => { e.preventDefault(); build(provider) }}>
-      <label className="grid gap-1 text-sm font-medium">{item.name ? `Text found in ${item.name}` : 'Paste your existing resume'}
+    <Card className="max-w-[760px]"><CardContent><form className="grid gap-5" onSubmit={e => { e.preventDefault(); build(provider) }}>
+      <label className="grid gap-1.5 text-sm font-medium">{item.name ? `Text found in ${item.name}` : 'Paste your existing resume'}
         <Textarea rows={14} required value={item.text} disabled={task.running} onChange={e => put({ text: e.target.value })}/></label>
       <Choice label="Assistant" options={providers} value={provider} onChange={setProvider}/>
       <p className="text-sm text-muted-foreground">{item.name && 'Your file stays on this computer. '}{providers[provider]} receives all of the text above, including contact details, and sorts it into sections. You check the result before it is saved.</p>
       <TaskStatus task={task} doing="Sorting your experience" start={build}/>
       <div className="flex flex-wrap gap-2"><Button type="submit" disabled={task.running || !item.text.trim()}>Build resume</Button>{cancel}</div>
-    </form>
+    </form></CardContent></Card>
   </Page>
 }
 
@@ -104,11 +105,13 @@ export function FirstRun({ doc, done }) {
       done()
     } catch (error) { setState({ error: error.message }) }
   }
-  return <main className="mx-auto w-full max-w-[560px] px-5 py-[max(2rem,12vh)] sm:px-8">
+  return <main className="mx-auto w-full max-w-[640px] px-5 py-[max(2rem,9vh)] sm:px-8">
+    <ol aria-label="Getting started" className="mb-10 flex flex-wrap gap-x-6 gap-y-2 text-sm">{['Add your CV', 'Say what you want', 'Get ranked roles'].map((text, i) => <li key={text} aria-current={i ? undefined : 'step'} className={'flex items-center gap-2 ' + (i ? 'text-muted-foreground' : 'font-medium')}>
+      <span className={'grid size-6 place-items-center rounded-full text-xs font-semibold ' + (i ? 'bg-raised' : 'bg-primary text-primary-foreground')}>{i + 1}</span>{text}</li>)}</ol>
     <h1 className="text-2xl font-semibold tracking-tight">{manual ? 'Create your profile' : 'Start with your CV'}</h1>
     {manual ? <form onSubmit={create} className="mt-2 grid gap-4">
       <p className="mb-2 text-muted-foreground">Your name is enough for now. You can add the rest later.</p>
-      {details.map(([key, label, complete, type]) => <label key={key} className="grid gap-1 text-sm font-medium">{label}
+      {details.map(([key, label, complete, type]) => <label key={key} className="grid gap-1.5 text-sm font-medium">{label}
         <Input className="font-normal" type={type} autoComplete={complete} required={key === 'name'} pattern={key === 'name' ? '.*\\S.*' : undefined}
           value={draft[key] ?? ''} onChange={e => setDraft({ ...draft, [key]: e.target.value })}/></label>)}
       {state.error && <Problem>{state.error}</Problem>}
@@ -116,9 +119,9 @@ export function FirstRun({ doc, done }) {
         <Button variant="outline" onClick={() => setManual(false)}>Back to CV import</Button></div>
     </form> : <>
       <p className="mt-2 text-muted-foreground">Jobseek turns it into your master resume. Every application starts from that, and roles are ranked against it.</p>
-      <div aria-label="Drop your CV" role="group" className={'mt-6 grid justify-items-center gap-3 rounded-md border border-dashed px-4 py-10 ' + (over ? 'border-primary bg-wash' : 'border-input')}
+      <div aria-label="Drop your CV" role="group" className={'mt-7 grid justify-items-center gap-4 rounded-xl border border-dashed px-4 py-14 ' + (over ? 'border-primary bg-wash' : 'border-input')}
         onDragOver={e => { e.preventDefault(); setOver(true) }} onDragLeave={() => setOver(false)} onDrop={e => { e.preventDefault(); setOver(false); readCV([...e.dataTransfer.files]) }}>
-        {field}<Button onClick={choose}><Upload/>Import CV</Button>
+        {field}<Button size="lg" onClick={choose}><Upload/>Import CV</Button>
         <p className="text-sm text-muted-foreground">Or drop a PDF or Word file here, up to 10 MB.</p>
       </div>
       <p className="mt-4 text-sm text-muted-foreground">The file is read on this computer. You review the text before an assistant sees it, and the result before it is saved.</p>

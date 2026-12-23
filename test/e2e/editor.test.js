@@ -618,12 +618,11 @@ test('Downloads flush pending edits before they start', async () => {
   assert.equal(downloads, 0);
 });
 
-test('first launch preserves partial data, creates one profile and remembers dark mode', async () => {
+test('first launch preserves partial data, creates one profile and stays dark', async () => {
   await seed({ basics: { name: '', profiles: [] }, work: fixture.work, meta: { template: 'modern' } });
   await visit('/', { colorScheme: 'light' });
   await page.getByRole('heading', { name: 'Start with your CV' }).waitFor();
   assert.equal(await editor().count(), 0);
-  await page.getByRole('button', {name:'Switch to dark mode'}).click();
   await page.getByRole('button', {name:'Start from scratch'}).click();
   await page.getByRole('button', {name:'Create profile'}).click();
   assert.equal(await page.getByLabel('Full name').evaluate((e) => e.validity.valid), false);
@@ -636,20 +635,17 @@ test('first launch preserves partial data, creates one profile and remembers dar
   assert.equal((await saved()).basics.location.city, 'Delhi');
   const stale = await api('/api/profile',{method:'POST',body:JSON.stringify({name:'Stale'})});
   assert.equal(stale.status,409);
-  // The next start is the first with a profile, so it opens Jobs. After that the last view opens.
+  // Every start with a profile opens Today.
   await page.goto('about:blank');
   await page.goto(base + '/');
-  await page.getByRole('heading', { name: 'Jobs', level: 1 }).waitFor();
+  await page.getByRole('heading', { name: 'Today', level: 1 }).waitFor();
   await page.getByRole('link', { name: 'Resume' }).click();
   await editor().waitFor();
-  await page.goto('about:blank');
-  await page.goto(base + '/');
   await at('basics').getByText('Ada Doe').waitFor();
   assert.equal(await page.getByText('Start with your CV').count(),0);
   assert.equal(await page.locator('html').evaluate(e => getComputedStyle(e).colorScheme),'dark');
   assert.match(await frame().locator('.page').evaluate(e=>getComputedStyle(e).backgroundImage),/rgb\(255, 255, 255\)/);
-  await page.getByRole('button', {name:'Switch to light mode'}).click();
-  assert.equal(await page.locator('html').evaluate(e=>getComputedStyle(e).colorScheme),'light');
+  assert.equal(await page.getByRole('button', {name:/light mode|dark mode/}).count(), 0);
 });
 
 test('CV import reads PDF and DOCX locally, previews before saving, and handles bad files', async () => {
@@ -790,14 +786,14 @@ test('New copy makes a separate resume, and its editor links back to the applica
   await page.getByRole('heading', { name: 'Resume not found' }).waitFor();
 });
 
-for (const colorScheme of ['light', 'dark']) test(`the editor and imports keep 4.5:1 text contrast, ${colorScheme}`, async () => {
+test('the editor and imports keep 4.5:1 text contrast', async () => {
   const check = async (name) => {
     await page.waitForTimeout(250);
     const { checked, found } = await page.evaluate(lowContrast);
     assert.ok(checked > 8, name);
     assert.deepEqual(found, [], name);
   };
-  await open(two, { colorScheme });
+  await open(two);
   await expand('basics', 'skills.0', 'work.0');
   await check('editor');
   await choose('Engineer', 'Remove');
@@ -812,7 +808,7 @@ for (const colorScheme of ['light', 'dark']) test(`the editor and imports keep 4
   await page.context().setOffline(true);
   await page.close();
   await seed({});
-  await visit('/', { colorScheme });
+  await visit('/');
   await page.getByRole('heading', { name: 'Start with your CV' }).waitFor();
   await check('first run');
 });
@@ -866,6 +862,8 @@ test('Gmail setup, review, cancellation and explicit send with simulated Google 
   await page.goto(base + '/?resume=' + slug + '&gmail=1');
   assert.equal(page.url(), base + '/#/applications/' + slug);
   await page.getByRole('link',{name:'Outreach'}).click();
+  const step = name => page.getByRole('button',{name,expanded:false}).click();
+  await step(/^4\s*Send/);
   await page.getByText('Optional direct sending',{exact:true}).waitFor();
   assert.equal(await settings.isVisible(), false);
   assert.equal(await page.getByRole('button',{name:'Review and send with PDF'}).count(), 0);
@@ -877,6 +875,8 @@ test('Gmail setup, review, cancellation and explicit send with simulated Google 
   await page.goto(base + '/?resume=' + slug);
   await page.getByRole('link',{name:'Outreach'}).click();
   await page.fill('#recipient','founder@example.org');
+  await step(/The email/);
+  await step(/^4\s*Send/);
   await page.getByLabel('Subject').fill('Hello');
   await page.getByRole('textbox',{name:'Message'}).fill('Hi Ada,');
   const review = page.getByRole('dialog',{name:'Review email'});
@@ -908,11 +908,13 @@ test('Confirm flagged claims before opening Gmail without OAuth, sending or a re
   await page.goto(base + '/?resume=' + slug);
   await page.getByRole('link',{name:'Outreach'}).click();
   const compose = page.getByRole('button',{name:'Open in Gmail'});
+  await page.getByRole('button',{name:/^4\s*Send/}).click();
   await compose.click();
   await page.getByRole('alert').getByText(/recipient/).waitFor();
   assert.equal(await page.getByRole('button',{name:'Review and send with PDF'}).count(),0);
   const to = 'ada+work@example.org', su = 'A&B — AI?', text = 'Hi Ada,\n\nC++ & a link https://example.org/?a=b&bcc=ignore#test';
   await page.fill('#recipient',to);
+  await page.getByRole('button',{name:/The email/,expanded:false}).click();
   await page.getByLabel('Subject').fill(su);
   await page.getByRole('textbox',{name:'Message'}).fill(text);
   const confirmButton = page.getByRole('button',{name:/^I can support this/});

@@ -18,7 +18,9 @@ export async function start({ app, dialog, BrowserWindow, shell }, port = 43127)
   });
   const origin = `http://127.0.0.1:${server.address().port}`;
   const window = new BrowserWindow({
-    width: 1280, height: 850,
+    width: 1360, height: 880, minWidth: 420, minHeight: 560,
+    // Shown until the page paints, so the window never flashes white.
+    backgroundColor: '#0d110f',
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true }
   });
   function focus() {

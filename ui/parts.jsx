@@ -1,5 +1,6 @@
 import { CircleAlert, FileDown, LoaderCircle, WifiOff, X } from 'lucide-react'
 import { useState, useSyncExternalStore } from 'react'
+import { Badge } from './components/badge'
 import { Button, buttonVariants } from './components/button'
 import { Dialog } from './components/dialog'
 import { cn } from './utils'
@@ -52,26 +53,50 @@ export function Offline({ children }) {
   return online ? null : <p role="status" className="flex items-center gap-2 text-sm text-caution"><WifiOff size={16} className="shrink-0"/>You are offline. {children}</p>
 }
 
-export function Page({ title, actions, wide, children }) {
-  return <main className={cn('mx-auto w-full px-5 pt-7 pb-16 sm:px-8', wide ? 'max-w-[1240px]' : 'max-w-[920px]')}>
-    <header className="mb-6 flex min-h-8 flex-wrap items-center justify-between gap-3">
-      <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>{actions}
+export function Page({ title, actions, wide, help, children }) {
+  return <main className={cn('mx-auto w-full px-5 pt-9 pb-20 sm:px-10', wide ? 'max-w-[1240px]' : 'max-w-[960px]')}>
+    <header className="mb-8 flex min-h-9 flex-wrap items-center justify-between gap-x-6 gap-y-3">
+      <div className="min-w-0"><h1 className="text-2xl font-semibold tracking-tight text-balance">{title}</h1>{help && <p className="mt-1.5 max-w-[68ch] text-muted-foreground tabular-nums">{help}</p>}</div>{actions}
     </header>
     {children}
   </main>
 }
 
-export function Choice({ label, options, value, onChange }) {
-  return <fieldset><legend className="sr-only">{label}</legend><div className="flex flex-wrap gap-2">{Object.entries(options).map(([key, text]) =>
-    <label key={key} className="flex h-8 items-center gap-2 rounded-md border border-input bg-card px-2.5 text-sm transition-colors hover:bg-rail has-checked:border-primary has-checked:bg-wash">
-      <input type="radio" name={label} checked={value === key} onChange={() => onChange(key)}/>{text}</label>)}</div></fieldset>
+// A company's initial, so a list can be scanned by employer.
+export const Monogram = ({ name, className }) => <span aria-hidden="true" className={cn('grid size-9 shrink-0 place-items-center rounded-lg bg-raised text-base font-semibold text-foreground/85 select-none', className)} data-initial={[...name || '?'][0].toUpperCase()}/>
+
+const bands = { strong: ['Strong', 'default'], possible: ['Possible', 'secondary'], stretch: ['Stretch', 'outline'] }
+export const MatchBadge = ({ job, long }) => <Badge variant={bands[job.band][1]}>{bands[job.band][0]}{long && ' match'} {job.score}</Badge>
+
+export function Empty({ icon: Icon, title, children, action }) {
+  return <div className="grid justify-items-center gap-2 rounded-xl border border-dashed px-6 py-14 text-center">
+    <span className="mb-2 grid size-11 place-items-center rounded-xl bg-raised text-muted-foreground"><Icon size={22}/></span>
+    <h2 className="text-lg font-semibold">{title}</h2>
+    <p className="max-w-[52ch] text-muted-foreground">{children}</p>
+    {action && <div className="mt-4">{action}</div>}
+  </div>
 }
 
+export function Choice({ label, options, value, onChange }) {
+  return <fieldset><legend className="sr-only">{label}</legend><div className="flex flex-wrap gap-2">{Object.entries(options).map(([key, text]) =>
+    <label key={key} className={chip}>
+      <input type="radio" name={label} checked={value === key} onChange={() => onChange(key)}/>{text}</label>)}</div></fieldset>
+}
+export const chip = 'flex h-9 items-center gap-2 rounded-md border border-input bg-background px-3 text-sm transition-colors hover:bg-raised has-checked:border-primary has-checked:bg-wash has-checked:font-medium'
+
+// `items` are [path, text, current, icon].
 export function Tabs({ label, items, className }) {
-  return <nav aria-label={label} className={cn('flex gap-4', className)}>{items.map(([path, text, here]) =>
+  return <nav aria-label={label} className={cn('flex gap-1 rounded-lg bg-raised/60 p-1', className)}>{items.map(([path, text, here, icon]) =>
     <a key={path} href={'#/' + path} aria-current={here ? 'page' : undefined}
-      className={cn('flex items-center border-b-2 pt-0.5 text-base whitespace-nowrap transition-colors', here ? 'border-primary font-medium text-primary' : 'border-transparent text-muted-foreground hover:text-foreground')}>{text}</a>)}
+      className={cn('flex h-8 items-center gap-2 rounded-md px-3 text-sm font-medium whitespace-nowrap transition-colors', here ? 'bg-input text-foreground' : 'text-muted-foreground hover:text-foreground')}>{icon}{text}</a>)}
   </nav>
+}
+
+// A segmented filter. `options` are [key, text, count].
+export function Segments({ label, options, value, onChange, className }) {
+  return <div role="group" aria-label={label} className={cn('flex w-fit gap-0.5 rounded-lg bg-raised/60 p-0.5', className)}>{options.map(([key, text, n]) =>
+    <Button key={key} variant="ghost" size="sm" aria-pressed={value === key} onClick={() => onChange(key)} className="px-2.5 text-muted-foreground aria-pressed:bg-input aria-pressed:text-foreground">
+      {text}{n !== undefined && <> <span className="font-normal tabular-nums">{n}</span></>}</Button>)}</div>
 }
 
 // Asks before something that cannot be undone. `run` may fail; the reason stays in the dialog.
@@ -82,10 +107,10 @@ export function Ask({ open, onClose, title, action, run, children }) {
     try { await run(); setState({}); onClose() }
     catch (error) { setState({ error: error.message }) }
   }
-  return <Dialog open={open} onOpenChange={next => { if (!next && !state.busy) { setState({}); onClose() } }} title={title} className="w-[min(440px,calc(100vw-24px))] p-5">
+  return <Dialog open={open} onOpenChange={next => { if (!next && !state.busy) { setState({}); onClose() } }} title={title} className="w-[min(460px,calc(100vw-24px))] p-6">
     <div className="text-muted-foreground">{children}</div>
     {state.error && <div className="mt-4"><Problem>{state.error}</Problem></div>}
-    <div className="mt-5 flex flex-wrap gap-2">
+    <div className="mt-6 flex flex-wrap gap-2">
       <Button variant="outline" disabled={state.busy} onClick={onClose}>Cancel</Button>
       <Button variant="destructive" disabled={state.busy} onClick={go}>{action}</Button>
     </div>

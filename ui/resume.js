@@ -56,3 +56,14 @@ export function hint(text) {
   if (text.trim().split(/\s+/).length < 4 || /\d/.test(text)) return ''
   return outcome.test(text) ? 'No measure. By how much, or for how many?' : 'No result yet. What changed because of this?'
 }
+
+// The first part an employer would miss, in the order they read. Each path is a field or a section of the editor.
+export function missing(resume) {
+  const has = key => resume[key]?.length > 0, basics = resume.basics ?? {}
+  return [
+    [!basics.email?.trim() && !basics.phone?.trim(), 'basics.email', 'Add a way to reach you', 'Employers need an email address or a phone number.'],
+    [!has('work') && !has('projects'), 'work.add', 'Add your work experience', 'Roles are ranked against it, and every application draws on it.'],
+    [!has('skills'), 'skills.add', 'Add your skills', 'They decide how well a role matches.'],
+    [!basics.summary?.trim(), 'basics.summary', 'Add a professional summary', 'Two or three lines on what you do best.']
+  ].filter(([gap]) => gap).map(([, path, title, why]) => ({ path, title, why }))[0]
+}

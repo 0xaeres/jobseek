@@ -1,6 +1,7 @@
 import { useDeferredValue, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
-import { ArrowLeft, ChevronRight, ClipboardPaste, Copy, Ellipsis, FileDown, FileJson, FileUp, GripVertical, MoveDown, MoveUp, Plus, Redo2, Sparkles, Trash2, Undo2 } from 'lucide-react'
+import { ArrowLeft, ChevronRight, ClipboardPaste, Copy, Ellipsis, FileDown, FileJson, FileUp, GripVertical, ArrowRight, MoveDown, MoveUp, Plus, Redo2, Sparkles, Trash2, Undo2 } from 'lucide-react'
 import { Button, buttonVariants } from './components/button'
+import { Card } from './components/card'
 import { Dialog } from './components/dialog'
 import { Input } from './components/input'
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from './components/menu'
@@ -10,8 +11,8 @@ import { FirstRun, Import, pasteText, useCVFile, useImport } from './imports'
 import { Pages } from './pages'
 import { Ask, Download, Loading, Notice, Page, Problem, SaveFailed } from './parts'
 import { Check } from './preferences'
-import { assign, hint, keyOf, rewrite, valueAt } from './resume'
-import { api, createStore, navigate, useStore } from './state'
+import { assign, hint, missing as unfinished, keyOf, rewrite, valueAt } from './resume'
+import { api, createStore, navigate, preferences, useResource, useStore } from './state'
 import { cn } from './utils'
 
 const states = { editing: 'Editing', saving: 'Saving', saved: 'Saved', failed: 'Not saved' }
@@ -137,7 +138,7 @@ function Workspace({ slug, doc }) {
   const removed = notice?.resume === resume && notice
   const nothing = readable && !Object.values(resume.basics ?? {}).some(value => text(value).trim()) && !sections.some(([key]) => resume[key]?.length)
   return <main className="flex h-full flex-col">
-    <header className="flex h-14 shrink-0 items-center gap-2 border-b px-4 sm:px-5">
+    <header className="flex h-16 shrink-0 items-center gap-2 border-b px-4 sm:px-6">
       {slug && <a href={`#/applications/${slug}/resume`} className={cn(buttonVariants({ variant: 'ghost' }), '-ml-2 max-xl:w-8 max-xl:px-0')} title="Back to application"><ArrowLeft/><span className="max-xl:sr-only">Back to application</span></a>}
       <h1 className="min-w-0 truncate text-xl font-semibold tracking-tight" title={title}>{title}</h1>
       <span role="status" className="ml-1 shrink-0 text-sm text-muted-foreground">{states[state]}</span>
@@ -150,14 +151,14 @@ function Workspace({ slug, doc }) {
     <p role="status" className="sr-only">{said}</p>
     {!readable ? <div className="max-w-[68ch] p-6 sm:p-8"><Problem retry={doc.load}>Your resume could not be read, so editing is off to protect it. {problem}</Problem></div> : <>
       <div role="group" aria-label="Show" className="flex shrink-0 gap-0.5 border-b px-4 py-2 sm:px-5 rail:hidden">
-        {[['edit', 'Edit'], ['preview', 'Preview']].map(([key, label]) => <Button key={key} variant="ghost" size="sm" aria-pressed={pane === key} onClick={() => setPane(key)} className="aria-pressed:bg-wash aria-pressed:text-primary">{label}</Button>)}
+        {[['edit', 'Edit'], ['preview', 'Preview']].map(([key, label]) => <Button key={key} variant="ghost" size="sm" aria-pressed={pane === key} onClick={() => setPane(key)} className="aria-pressed:bg-input">{label}</Button>)}
       </div>
       <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] rail:grid-cols-[minmax(0,11fr)_minmax(0,12fr)]">
         <section aria-label="Editor" className={cn('flex min-h-0 flex-col rail:border-r', pane !== 'edit' && 'max-rail:hidden')}>
           {/* Closed while the file is read or replaced, so nothing typed can undo that. */}
-          <div inert={held || loading} className="min-h-0 flex-1 overflow-y-auto px-4 pt-5 pb-16 sm:px-6">
+          <div inert={held || loading} className="min-h-0 flex-1 overflow-y-auto px-4 pt-6 pb-20 sm:px-6">
             {state === 'failed' && <div className="mb-5"><SaveFailed doc={doc} error={error}/></div>}
-            {nothing && <p className="mb-5 max-w-[60ch] text-muted-foreground">This resume is empty. Fill in any section, and the page beside it follows as you type.</p>}
+            <Guide resume={resume} slug={slug} reveal={reveal} empty={nothing}/>
             <Form edit={edit}/>
           </div>
           {notice?.error ? <Notice error={notice.error} close={() => setNotice(null)}/>
@@ -167,6 +168,18 @@ function Workspace({ slug, doc }) {
       </div>
     </>}
   </main>
+}
+
+// Names the next missing part, or after a first import the step that follows. Nothing shows once both are done.
+function Guide({ resume, slug, reveal, empty }) {
+  const { data: prefs } = useResource(preferences)
+  const next = unfinished(resume)
+  if (!next && (slug || !prefs || prefs.chosen)) return null
+  return <Card as="section" aria-label="Next step" className="mb-7 flex flex-wrap items-center justify-between gap-x-5 gap-y-3 border-primary/35 bg-wash px-5 py-4">
+    <div className="min-w-0 flex-1 basis-56"><p className="font-medium">{next ? next.title : 'Your resume is ready'}</p>
+      <p className="mt-0.5 text-sm text-foreground/80">{empty ? 'This resume is empty. The page beside it follows as you type.' : next ? next.why : 'Next, say what you are looking for and Jobseek ranks roles against it.'}</p></div>
+    {next ? <Button variant="outline" onClick={() => reveal(next.path)}>Go there</Button> : <a href="#/jobs" className={buttonVariants()}>Choose preferences<ArrowRight/></a>}
+  </Card>
 }
 
 const mac = navigator.platform.startsWith('Mac')
@@ -206,7 +219,7 @@ function More({ slug, doc, undo, report }) {
     </Menu>
     <Ask open={!!upload} onClose={() => setUpload(null)} title="Replace your master resume?" action="Replace resume" run={() => doc.write(() => api('/api/import-json', upload.resume), { replace: true })}>
       Everything in it is replaced by {upload?.name}. Saved applications keep their own copies.</Ask>
-    <Dialog open={copying} onOpenChange={setCopying} title="New copy" className="w-[min(440px,calc(100vw-24px))] p-5"><NewCopy doc={doc} close={() => setCopying(false)}/></Dialog>
+    <Dialog open={copying} onOpenChange={setCopying} title="New copy" className="w-[min(460px,calc(100vw-24px))] p-6"><NewCopy doc={doc} close={() => setCopying(false)}/></Dialog>
   </>
 }
 
@@ -232,23 +245,23 @@ function NewCopy({ doc, close }) {
   </form>
 }
 
-const Heading = ({ children, ...props }) => <h2 className="mb-1.5 text-lg font-semibold" {...props}>{children}</h2>
+const Heading = ({ children, ...props }) => <h2 className="mb-3 text-lg font-semibold" {...props}>{children}</h2>
 const grid = 'grid grid-cols-[minmax(0,1fr)] gap-x-4 gap-y-3 @min-[420px]:grid-cols-2'
 
 function Form({ edit }) {
   const { resume } = edit
   const basics = resume.basics ?? {}
   const open = useStore(opened).has('basics')
-  return <div className="@container grid grid-cols-[minmax(0,1fr)] gap-8">
+  return <div className="@container grid grid-cols-[minmax(0,1fr)] gap-9">
     <section aria-label="Personal details">
       <Heading>Personal details</Heading>
-      <div className="border-y">
+      <Card className="overflow-hidden px-1">
         <Summary id="basics" open={open} toggle={() => setOpen('basics', !open)} line={[text(basics.name) || 'Your name', some([basics.label, basics.email, basics.phone, basics.location?.city], ' · ')]}/>
-        {open && <div id="basics.panel" className="grid grid-cols-[minmax(0,1fr)] gap-5 pt-1 pb-5 pl-6">
+        {open && <div id="basics.panel" className="grid grid-cols-[minmax(0,1fr)] gap-5 pt-2 pr-3 pb-5 pl-7">
           <div className={grid}>{contact.map(([key, label, type]) => <Field key={key} edit={edit} path={'basics.' + key} label={label} type={type}/>)}</div>
           <div><h3 className="mb-1 font-medium">Profiles</h3><Entries edit={edit} path="basics.profiles" kind={profiles}/></div>
         </div>}
-      </div>
+      </Card>
     </section>
     <section aria-label="Professional summary">
       <Heading id="summary">Professional summary</Heading>
@@ -260,7 +273,7 @@ function Form({ edit }) {
 
 function Summary({ id, open, toggle, line: [title, detail, dates], untitled }) {
   return <button type="button" id={id} aria-expanded={open} aria-controls={open ? id + '.panel' : undefined} onClick={toggle}
-    className="group/row flex min-h-11 w-full min-w-0 items-center gap-2 rounded-md py-1.5 text-left -outline-offset-2! hover:bg-muted">
+    className="group/row flex min-h-14 w-full min-w-0 items-center gap-2 rounded-md px-1 py-2 text-left -outline-offset-2! hover:bg-muted">
     <ChevronRight size={16} className={cn('shrink-0 text-muted-foreground transition-transform', open && 'rotate-90')}/>
     <span className="min-w-0 flex-1"><span className={cn('block truncate text-base', title ? 'font-medium' : 'text-muted-foreground')}>{title || untitled}</span>
       {detail && <span className="block truncate text-sm text-muted-foreground">{detail}</span>}</span>
@@ -283,7 +296,7 @@ function List({ edit, path }) {
 }
 
 function Field({ edit, path, label, type }) {
-  return <div className={cn('grid content-start gap-1', type && 'col-span-full')}>
+  return <div className={cn('grid content-start gap-1.5', type && 'col-span-full')}>
     <label htmlFor={path} className="text-sm font-medium">{label}</label>
     {type === 'area' ? <Area edit={edit} path={path}/> : type === 'list' ? <><List edit={edit} path={path}/><p id={path + '.help'} className="text-xs text-muted-foreground">Separate with commas.</p></>
       : <Input id={path} autoComplete="off" value={text(valueAt(edit.resume, path))} onChange={e => edit.set(path, e.target.value.trim() ? e.target.value : undefined, true)}/>}
@@ -299,17 +312,17 @@ function Entries({ edit, path, kind }) {
     edit.focus([`${path}.${items.length}.${kind.fields[0][0]}`])
   }
   return <>
-    {items.length > 0 && <ol className="border-t">{items.map((item, i) => {
+    {items.length > 0 && <Card as="ol" className="divide-y px-1">{items.map((item, i) => {
       const at = `${path}.${i}`, key = keyOf(item), line = kind.line(item), name = line[0] || `${one} ${i + 1}`
-      return <Item key={key} edit={edit} path={path} at={i} count={items.length} name={name} label={`${kind.one} ${i + 1}`} className="border-b" grip="mt-3">
+      return <Item key={key} edit={edit} path={path} at={i} count={items.length} name={name} label={`${kind.one} ${i + 1}`} grip="mt-4">
         <Summary id={at} open={open.has(key)} toggle={() => setOpen(key, !open.has(key))} line={line} untitled={`New ${one}`}/>
-        {open.has(key) && <div id={at + '.panel'} className="grid grid-cols-[minmax(0,1fr)] gap-5 pt-1 pb-5 pl-6">
+        {open.has(key) && <div id={at + '.panel'} className="grid grid-cols-[minmax(0,1fr)] gap-5 pt-2 pr-3 pb-5 pl-7">
           <div className={grid}>{kind.fields.map(([field, label, type]) => <Field key={field} edit={edit} path={`${at}.${field}`} label={label} type={type}/>)}</div>
           {kind.bullets && <Bullets edit={edit} path={at + '.highlights'}/>}
         </div>}
       </Item>
-    })}</ol>}
-    <Button id={path + '.add'} variant="ghost" size="sm" className="mt-1.5 -ml-1.5 text-primary hover:text-primary" onClick={add}><Plus/>Add {one}</Button>
+    })}</Card>}
+    <Button id={path + '.add'} variant="ghost" size="sm" className="mt-2 text-primary hover:text-primary" onClick={add}><Plus/>Add {one}</Button>
   </>
 }
 

@@ -33,6 +33,9 @@ export function edit(key, changes) {
   timers[key] = setTimeout(check, 'keep' in changes || 'use' in changes ? 0 : 300, key)
 }
 
+// The step being looked at is kept with the review, so leaving and coming back returns to it.
+export const goTo = (key, step) => put(key, { step })
+
 const slugOf = key => key.startsWith('copy:') && key.slice(5)
 const kept = item => item.proposal.edits.filter((_, i) => item.keep[i])
 function documents(key) {
