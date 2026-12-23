@@ -38,7 +38,7 @@ Keep the downloaded JSON private. Jobseek stores the client and refresh token in
 
 ## Local data and AI
 
-Use a signed-in Claude Code or Codex CLI on the server's PATH. The server can use `CLAUDE_BIN`, `CODEX_BIN`, and `JOBSEEK_MODEL` (Claude defaults to Sonnet). Claude text import can retry once on malformed output. No model runs while typing or searching.
+Use a signed-in Claude Code or Codex CLI on the server's PATH. The server can use `CLAUDE_BIN`, `CODEX_BIN`, and `JOBSEEK_MODEL`, which replaces both Claude models. Letters, emails and resume edits use Claude Sonnet or GPT-6.2-Sol. Fit checks, imports, research, startup search and next steps use Claude Haiku or GPT-6-Luna. `MODELS` in `lib/claude.js` sets them. Claude text import can retry once on malformed output. No model runs while typing or searching.
 
 Local storage does not mean offline AI. The selected provider processes the submitted text. The builder omits standard contact fields from basics but retains your name, experience, instructions and relevant job materials. Import sends the full pasted text. The resume editor, the builder and the application pages never overwrite each other inside one tab. Use one tab or window per application to avoid competing autosaves.
 

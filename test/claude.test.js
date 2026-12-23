@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { askClaude } from '../lib/claude.js';
+import { askBuilder, askClaude } from '../lib/claude.js';
 
 import { withFake } from '../fixtures/fake-helper.js';
 const calls = (dir) => { try { return readFileSync(join(dir, 'calls'), 'utf8').length; } catch { return 0; } };
@@ -62,7 +62,7 @@ test('prompt goes via stdin; flags disable tools, sessions and settings', () => 
   for (const f of ['-p', '--no-session-persistence', '--json-schema', '--strict-mcp-config', '--disable-slash-commands']) assert.ok(args.includes(f), f);
   assert.equal(args[args.indexOf('--tools') + 1], '');
   assert.equal(args[args.indexOf('--setting-sources') + 1], '');
-  assert.equal(args[args.indexOf('--model') + 1], 'sonnet');
+  assert.equal(args[args.indexOf('--model') + 1], 'haiku');
 }));
 
 test('JOBSEEK_MODEL overrides the model flag', () => withFake('ok', async (dir) => {
@@ -71,4 +71,14 @@ test('JOBSEEK_MODEL overrides the model flag', () => withFake('ok', async (dir) 
   try { await ask(); } finally { saved === undefined ? delete process.env.JOBSEEK_MODEL : process.env.JOBSEEK_MODEL = saved; }
   const args = JSON.parse(readFileSync(join(dir, 'args'), 'utf8'));
   assert.equal(args[args.indexOf('--model') + 1], 'opus');
+}));
+
+test('Writing gets the stronger model and other tasks the cheaper one, never the CLI default', () => withFake('reply', async (dir) => {
+  writeFileSync(join(dir, 'reply.json'), '{}');
+  for (const [provider, write, simple] of [['claude', 'sonnet', 'haiku'], ['codex', 'gpt-6.2-sol', 'gpt-6-luna']])
+    for (const [task, model] of [['write', write], [undefined, simple]]) {
+      await askBuilder(provider, 'x', { type: 'object' }, { task });
+      const args = JSON.parse(readFileSync(join(dir, 'args'), 'utf8'));
+      assert.equal(args[args.indexOf('--model') + 1], model);
+    }
 }));
