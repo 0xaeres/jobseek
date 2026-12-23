@@ -132,8 +132,10 @@ export async function loadJobs(replace = false) {
   if (replace || !rows?.some(job => job.inProfile)) return update({ rows: results, waiting: null })
   const fresh = new Map(results.map(job => [job.id, job]))
   const shown = new Set(rows.map(job => job.id))
-  const added = results.filter(job => !shown.has(job.id)).length
-  update({ rows: rows.map(job => fresh.get(job.id) ?? job), waiting: added ? { added, results } : null })
+  const added = results.filter(job => !shown.has(job.id))
+  // Counted apart, because general roles may be hidden.
+  const general = added.filter(job => job.focus === '').length
+  update({ rows: rows.map(job => fresh.get(job.id) ?? job), waiting: added.length ? { added: added.length - general, general, results } : null })
 }
 export function showWaiting() {
   const state = new Map(jobs.get().rows.map(job => [job.id, job]))

@@ -22,6 +22,7 @@ export function Today() {
   if (problem) return <Page title="Today"><Problem retry={() => location.reload()}>{problem}</Problem></Page>
   if (!ready) return <Page title="Today" actions={<Switcher/>}><Loading label="Working out your next step" rows={3} className="h-28"/></Page>
   const { steps: [first, ...rest], best } = today({ draft: item?.proposal && item, prefs, apps, roles: state.rows ?? [] })
+  const bestLabel = best[0]?.focus ? 'Best matches' : 'General titles'
   const searching = state.search.running && !state.rows?.length
   return <Page title="Today" actions={<Switcher/>}>
     {first && !(searching && first.kind === 'search') ? <Hero step={first}/> : <Card><CardContent className="flex items-start gap-4">
@@ -33,13 +34,13 @@ export function Today() {
       <Card as="ul" className="divide-y overflow-hidden">{rest.slice(0, 4).map(step => <Step key={step.key} step={step}/>)}</Card>
       {rest.length > 4 && <p className="mt-3 text-sm text-muted-foreground">{rest.length - 4} more in <a href="#/applications" className="link">Applications</a> and <a href="#/jobs" className="link">Jobs</a>.</p>}
     </section>}
-    {(apps.length > 0 || best.length > 1) && <div className="mt-10 grid gap-x-6 gap-y-10 md:grid-cols-2">
+    {(apps.length > 0 || best.length > 1) && <div className="mt-10 grid grid-cols-1 gap-x-6 gap-y-10 md:grid-cols-2">
       {apps.length > 0 && <Pipeline apps={apps}/>}
-      {best.length > 1 && <section aria-label="Best matches">
-        <h2 className="mb-3 text-lg font-semibold">Best matches</h2>
+      {best.length > 1 && <section aria-label={bestLabel}>
+        <h2 className="mb-3 text-lg font-semibold">{bestLabel}</h2>
         <Card as="ul" className="divide-y overflow-hidden">{best.map(job => <li key={job.id}><a href={'#/jobs/' + job.id} className="flex items-center gap-3 px-4 py-3 -outline-offset-2! transition-colors hover:bg-raised">
           <Monogram name={companyName(job.company)}/>
-          <span className="min-w-0 flex-1"><span className="block truncate font-medium">{job.title}</span><span className="block truncate text-sm text-muted-foreground">{[companyName(job.company), whereabouts(job.location)].filter(Boolean).join(', ')}</span></span>
+          <span className="min-w-0 flex-1"><span className="block truncate font-medium">{job.title}</span><span className="block truncate text-sm text-muted-foreground">{[best[0].focus && !job.focus && 'General title', companyName(job.company), whereabouts(job.location)].filter(Boolean).join(', ')}</span></span>
           <MatchBadge job={job}/></a></li>)}</Card>
       </section>}
     </div>}

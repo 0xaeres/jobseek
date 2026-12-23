@@ -26,7 +26,7 @@ export function applicationStep(app, now = new Date()) {
   return { kind: 'closed', resting: true, title: 'This application is closed', short: 'Nothing left to do', why: 'It stays here for your records.', href: page() }
 }
 
-const order = ['review', 'preferences', 'followUp', 'offer', 'claims', 'letter', 'apply', 'prepare', 'date', 'tailor', 'read', 'search']
+const order = ['review', 'preferences', 'followUp', 'offer', 'claims', 'letter', 'apply', 'prepare', 'date', 'tailor', 'read', 'elsewhere', 'general', 'search']
 
 // Every open step, most useful first. `draft` is a review that has not been saved.
 export function today({ draft, prefs, apps = [], roles = [] }, now = new Date()) {
@@ -39,10 +39,13 @@ export function today({ draft, prefs, apps = [], roles = [] }, now = new Date())
   }
   const started = new Set(apps.map(app => app.jobUrl).filter(Boolean))
   const fresh = roles.filter(job => !job.dismissed && !job.applied && job.status !== 'closed' && !started.has(job.url))
-  for (const job of fresh.filter(job => job.saved)) steps.push({ key: job.id, kind: 'tailor', title: `Tailor an application to ${companyName(job.company)}`, about: job.title, why: 'You saved this role. Jobseek drafts the resume edits, letter and email for you to review.', action: 'Start application', href: 'applications/new/' + job.id })
-  const best = fresh.filter(job => !job.saved).slice(0, 3)
-  if (best.length) steps.push({ key: 'read', kind: 'read', title: `Read your best match, at ${companyName(best[0].company)}`, about: best[0].title, why: 'It ranks highest against your resume and preferences. Save it, start an application or dismiss it.', action: 'Read the role', href: 'jobs/' + best[0].id })
+  for (const job of fresh.filter(job => job.saved)) steps.push({ key: job.id, kind: 'tailor', place: job.inProfile ? 'tailor' : 'elsewhere', title: `Tailor an application to ${companyName(job.company)}`, about: job.title, why: 'You saved this role. Jobseek drafts the resume edits, letter and email for you to review.', action: 'Start application', href: 'applications/new/' + job.id })
+  const unread = fresh.filter(job => !job.saved)
+  const best = [...unread.filter(job => job.focus), ...unread.filter(job => !job.focus)].slice(0, 3)
+  const [first] = best
+  if (first?.focus) steps.push({ key: 'read', kind: 'read', title: `Read your best match, at ${companyName(first.company)}`, about: first.title, why: 'It ranks highest against your resume and preferences. Save it, start an application or dismiss it.', action: 'Read the role', href: 'jobs/' + first.id })
+  else if (first) steps.push({ key: 'read', kind: 'read', place: 'general', title: `Read a role with a general title, at ${companyName(first.company)}`, about: first.title, why: 'The posting does not name the kind of role you want, but it ranks highest of those left. Read it to see what the work is.', action: 'Read the role', href: 'jobs/' + first.id })
   else if (prefs?.chosen && !fresh.length) steps.push({ key: 'search', kind: 'search', title: 'Look for more startups', why: 'No open roles are waiting for you. Describe the kind of company you want and an assistant searches for it.', action: 'Find startups', href: 'jobs/startups' })
-  const place = step => order.indexOf(step.kind)
+  const place = step => order.indexOf(step.place ?? step.kind)
   return { steps: steps.sort((a, b) => place(a) - place(b)), best }
 }
