@@ -175,7 +175,7 @@ const server = createServer(async (req, res) => {
     }
     if (pathname === '/api/claims' && req.method === 'POST') return json(res, 200, variants.check(await body(req)));
     if (pathname === '/api/variants' && req.method === 'GET') return json(res, 200, variants.list(linkedSlugs()));
-    if (pathname === '/api/variants' && req.method === 'POST') return json(res, 200, { slug: variants.create(await body(req)) });
+    if (pathname === '/api/variants' && req.method === 'POST') return json(res, 200, { slug: variants.create(await body(req), linkedSlugs()) });
     const vm = /^\/api\/variants\/([^/]*?)(\/export\.(pdf|json))?$/.exec(pathname);
     if (vm) {
       const [, slug, , ext] = vm;

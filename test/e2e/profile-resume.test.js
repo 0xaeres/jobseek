@@ -220,7 +220,7 @@ test('A changed master is named on the profile resume and in Settings until it i
   await page.goto(base + '/#/resume/' + space.slug);
   await page.getByText('This is the resume of your search profile', { exact: false }).waitFor();
   assert.equal(await notice.count(), 0);
-  // Left before the save that follows a pause. Contact details do not count.
+  // Left before the save that follows a pause.
   const edit = async (row, label, value) => {
     await to(page, '#/resume');
     await page.getByRole('heading', { level: 1, name: 'Master resume' }).waitFor();
@@ -231,8 +231,10 @@ test('A changed master is named on the profile resume and in Settings until it i
   await edit('basics', 'Email', 'new@example.com');
   await to(page, '#/resume/' + space.slug);
   await until(async () => (await (await fetch(base + '/api/resume')).json()).basics.email === 'new@example.com');
-  await page.waitForTimeout(200);
-  assert.equal(await notice.count(), 0);
+  await page.reload();
+  await notice.getByText('since you made or last checked this one: contact details.', { exact: false }).waitFor();
+  await button(page, 'Mark as checked').click();
+  await notice.waitFor({ state: 'detached' });
   await edit('projects.0', 'Description', 'A bigger job queue.');
   await to(page, '#/settings');
   await notice.getByText('since you made or last checked this one: projects.', { exact: false }).waitFor();
@@ -328,4 +330,23 @@ test('Skill insights name the resume in use, and every new page is readable and 
       assert.ok(await page.evaluate(() => [document.documentElement, ...document.querySelectorAll('.overflow-y-auto')].every(e => e.scrollWidth <= e.clientWidth + 1)), at);
     }
   }
+});
+
+test('Roles are ranked again when Jobs opens after an edit, and startup search names the resume it uses', async t => {
+  const space = await open(t), { page, base } = space;
+  await space.link();
+  await page.goto(base + '/#/jobs');
+  const why = page.getByRole('complementary', { name: 'Why it ranks here' });
+  await why.waitFor();
+  await page.getByText('Up to date').waitFor({ state: 'attached' });
+  const before = (await space.api('/api/jobs'))[0].reasons.join();
+  await to(page, '#/resume/' + space.slug);
+  await page.getByRole('heading', { level: 1 }).waitFor();
+  const stored = (await space.api('/api/variants/' + space.slug)).resume;
+  await space.api('/api/variants/' + space.slug, { ...stored, projects: [{ name: 'Metrics', highlights: ['Ran PostgreSQL and observability for payments'] }] }, 'PUT');
+  assert.notEqual((await space.api('/api/jobs'))[0].reasons.join(), before);
+  await to(page, '#/jobs');
+  await why.getByText(/Your work shows PostgreSQL and observability/).waitFor();
+  await to(page, '#/jobs/startups');
+  await page.getByText('the names of the skills in your “Applied AI” resume').waitFor();
 });

@@ -121,8 +121,12 @@ test('Only real changes to the master are named, until they are marked as checke
   const contact = { ...fixture.basics, name: 'New Name', email: 'new@example.org', phone: '1', url: 'https://new.example.org', location: { city: 'Goa' }, profiles: [] };
   // The editor writes fields in another order and leaves empty ones behind.
   const work = fixture.work.map(item => ({ summary: '', url: null, ...Object.fromEntries(Object.entries(item).reverse()) }));
-  await call('PUT', '/api/resume', { ...fixture, basics: contact, work });
+  await call('PUT', '/api/resume', { ...fixture, work });
   assert.deepEqual(await changed(), []);
+  // An old phone or address in the copy would reach an employer, so contact details are named too.
+  await call('PUT', '/api/resume', { ...fixture, basics: contact, work });
+  assert.deepEqual(await changed(), ['contact']);
+  await call('PUT', own(), { changed: (await entry()).changed });
   const next = { ...fixture, basics: { ...contact, summary: 'New words.' }, projects: withKafka.projects };
   await call('PUT', '/api/resume', next);
   const seen = (await entry()).changed;
@@ -143,7 +147,7 @@ test('A new profile starts without the resume, note or checks of the one it copi
   const made = (await call('POST', '/api/search-profiles?profile=main', { name: 'Copy', roleFamilies: ['backend'] })).data;
   assert.deepEqual([made.workplace, made.focus], ['remote', '']);
   const [first, second] = stored('preferences.json').profiles;
-  assert.deepEqual([first.resume, first.focus, Object.keys(first.checked).length], ['backend', 'Lead with latency.', 6]);
+  assert.deepEqual([first.resume, first.focus, Object.keys(first.checked).length], ['backend', 'Lead with latency.', 7]);
   assert.deepEqual([second.resume, second.checked], [undefined, undefined]);
   assert.equal((await call('PUT', '/api/preferences', { focus: 'x'.repeat(501) })).status, 400);
   assert.equal((await call('PUT', '/api/preferences', { focus: 5 })).status, 400);
@@ -196,4 +200,13 @@ test('A startup search sends the skills of the profile resume and never the note
     assert.match(prompt, /"skills":\["Kafka"\]/);
     assert.doesNotMatch(prompt, /Private note/);
   });
+});
+
+test('A new application never takes the name of a profile resume whose file is gone', async () => {
+  const slug = await make();
+  rmSync(file(`variants/${slug}.json`));
+  const created = (await call('POST', '/api/variants', { title: 'Backend', company: '', resume: fixture })).data.slug;
+  assert.equal(created, 'backend-2');
+  assert.deepEqual((await get('/api/variants')).map(app => app.slug), ['backend-2']);
+  assert.equal((await entry()).problem, 'missing');
 });

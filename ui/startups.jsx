@@ -5,16 +5,19 @@ import { Button } from './components/button'
 import { Card, CardContent } from './components/card'
 import { Textarea } from './components/textarea'
 import { Empty, ExternalLink, Loading, Offline, Problem, TaskStatus } from './parts'
-import { about, api, leads, loadJobs, navigate, providers, run, useProvider, useResource, useTask } from './state'
+import { about, api, leads, loadJobs, navigate, preferences, profileOf, providers, run, useProvider, useResource, useStore, useTask } from './state'
+import { savedResume } from './profiles'
 import { day } from './text'
 
 // `profile` is the search profile on screen. A search belongs to the one it was started for.
 export function Startups({ profile }) {
+  const own = profileOf(useStore(preferences).data)
   const provider = useProvider()
   const task = useTask('startups:' + profile)
   const { data, error } = useResource(leads)
   const [request, setRequest] = useState(sessionStorage.request || '')
   const search = provider => run('startups:' + profile, provider, async provider => {
+    await savedResume()
     const { roles, leads: found } = await api(about('/api/discover', profile), { provider, request: request.trim() })
     leads.put(found)
     await loadJobs()
@@ -27,7 +30,7 @@ export function Startups({ profile }) {
         <Textarea rows={3} maxLength={500} value={request} onChange={e => { setRequest(e.target.value); sessionStorage.request = e.target.value }}
           placeholder="Small teams in Bengaluru building developer tools or AI infrastructure"/>
       </label>
-      <p className="max-w-[68ch] text-sm text-muted-foreground">{providers[provider]} searches the web once, which takes about two minutes. It receives this request, this search profile’s preferences and the names of your skills. It does not receive your name or employers.</p>
+      <p className="max-w-[68ch] text-sm text-muted-foreground">{providers[provider]} searches the web once, which takes about two minutes. It receives this request, this search profile’s preferences and the names of the skills in {own?.resume ? <>your “{own.name}” resume</> : 'your master resume'}. It does not receive your name or employers.</p>
       <Button type="submit" disabled={!profile || task.running} className="justify-self-start"><Search/>Search with {providers[provider]}</Button>
       <Offline>The search needs a connection.</Offline>
       <TaskStatus task={task} doing="Searching for startups" start={search}/>

@@ -8,7 +8,7 @@ import { Popover, PopoverContent, PopoverTrigger } from './components/popover'
 import { Select } from './components/select'
 import { Loading, MatchBadge, Monogram, Notice, Offline, Problem, Segments, Skeleton, Tabs } from './parts'
 import { FirstVisit, PreferencesForm } from './preferences'
-import { Switcher } from './profiles'
+import { Switcher, useCurrentRanking } from './profiles'
 import { Reader } from './reader'
 import { Startups } from './startups'
 import { applications, changeJob, navigate, preferences, refreshJobs, shortcutsOpen, showWaiting, useJobs, useResource, useStore } from './state'
@@ -78,6 +78,7 @@ const shortcuts = [['j or down arrow', 'Next role'], ['k or up arrow', 'Previous
   ['x', 'Dismiss'], ['t', 'Tailor an application'], ['/', 'Filter roles'], ['?', 'Show these shortcuts'], ['Cmd or Ctrl + K', 'Command menu']]
 
 function Roles({ prefs, state, selected }) {
+  useCurrentRanking(prefs.active)
   const [text, setText] = useState(sessionStorage.filter || '')
   const [show, setShow] = useState('all')
   const [band, setBand] = useState('any')

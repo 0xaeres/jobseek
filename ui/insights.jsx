@@ -4,7 +4,7 @@ import { Badge } from './components/badge'
 import { Card } from './components/card'
 import { Button, buttonVariants } from './components/button'
 import { Empty, Loading, Page, Problem, TaskStatus } from './parts'
-import { ResumeInUse, Switcher } from './profiles'
+import { ResumeInUse, savedResume, Switcher } from './profiles'
 import { about, api, insights, preferences, providers, run, useProvider, useResource, useStore, useTask } from './state'
 import { companyName, count, day } from './text'
 
@@ -18,7 +18,7 @@ export function Insights() {
   const { data: prefs, error: unread } = useResource(preferences)
   const profile = prefs?.active
   const { data, error = !prefs && unread } = useStore(insights)
-  useEffect(() => { if (profile) insights.load() }, [profile])
+  useEffect(() => { if (profile) savedResume().then(insights.load) }, [profile])
   // Chosen skills and a plan belong to the profile whose roles they came from.
   const [picked, setPicked] = useState({})
   const chosen = picked[profile] ?? []

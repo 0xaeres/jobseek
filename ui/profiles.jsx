@@ -5,7 +5,7 @@ import { Popover, PopoverContent, PopoverTrigger } from './components/popover'
 import { openDocument } from './document'
 import { Ask, Problem } from './parts'
 import { split, Text } from './preferences'
-import { changeResume, createProfile, deleteProfile, navigate, openProfile, preferences, profileOf, useStore } from './state'
+import { changeResume, createProfile, deleteProfile, jobs, loadJobs, navigate, openProfile, preferences, profileOf, useStore } from './state'
 import { and } from './text'
 import { cn } from './utils'
 
@@ -78,7 +78,17 @@ export function useSavedMaster() {
   }, [])
 }
 
-const sectionNames = { basics: 'title and summary', skills: 'technical skills', work: 'professional experience', projects: 'projects', education: 'education', awards: 'awards' }
+// Last words typed in the resume in use are saved first, so what is compared with it is current.
+export const savedResume = () => openDocument(profileOf(preferences.get().data)?.resume ?? '').flush().catch(() => { /* the Resume page shows the save error */ })
+
+// Stored roles are ranked again when a view opens, because the resume may have been edited since. Waiting roles keep waiting.
+export function useCurrentRanking(profile) {
+  useEffect(() => {
+    if (jobs.get().rows) savedResume().then(() => jobs.get().rows && !jobs.get().waiting && loadJobs(true)).catch(() => { /* the old order stays */ })
+  }, [profile])
+}
+
+const sectionNames = { contact: 'contact details', basics: 'title and summary', skills: 'technical skills', work: 'professional experience', projects: 'projects', education: 'education', awards: 'awards' }
 
 const focusOnce = element => element?.focus()
 // Shown on a profile's resume, and in Settings with a link to it, until the reader has looked at what changed in the master.

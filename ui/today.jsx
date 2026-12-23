@@ -5,7 +5,7 @@ import { Card, CardContent, CardTitle } from './components/card'
 import { Badge } from './components/badge'
 import { Loading, MatchBadge, Monogram, Page, Problem } from './parts'
 import { today } from './next'
-import { Switcher } from './profiles'
+import { Switcher, useCurrentRanking } from './profiles'
 import { useReview } from './review'
 import { applications, useJobs, useResource } from './state'
 import { companyName, whereabouts } from './text'
@@ -14,6 +14,7 @@ const icons = { review: Sparkles, preferences: Compass, followUp: BellRing, offe
 
 export function Today() {
   const { prefs, error, state } = useJobs()
+  useCurrentRanking(prefs?.active)
   const { data: apps, error: unread } = useResource(applications)
   const item = useReview('new')
   const problem = !prefs && error || !apps && unread
