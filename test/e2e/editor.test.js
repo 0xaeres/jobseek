@@ -252,8 +252,8 @@ test('basics, profiles and summary are editable', async () => {
   await page.getByLabel('Name', { exact: true }).fill('Zed Zeta');
   await page.getByLabel('City').fill('Oslo');
   await at('basics.summary').fill('Hello summary');
-  await page.getByRole('button', { name: 'Add profile' }).click();
-  await group('Profile 1').getByLabel('URL').fill('https://example.com/zed');
+  await page.getByRole('button', { name: 'Add link' }).click();
+  await group('Link 1').getByLabel('URL').fill('https://example.com/zed');
   await frame().getByText('Hello summary').waitFor({ timeout: 2000 });
   await frame().getByText('example.com/zed').waitFor({ timeout: 2000 });
   await allSaved();

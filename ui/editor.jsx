@@ -35,7 +35,7 @@ const sections = [
   ['awards', { title: 'Awards', one: 'Award', line: item => [text(item.title), text(item.awarder), text(item.date)],
     fields: [['title', 'Title', 'wide'], ['awarder', 'Awarder'], ['date', 'Date'], ['summary', 'Summary', 'area']] }]
 ]
-const profiles = { one: 'Profile', fields: [['network', 'Network'], ['username', 'Username'], ['url', 'URL', 'wide']], line: item => [text(item.network), text(item.url) || text(item.username)] }
+const profiles = { one: 'Link', fields: [['network', 'Network'], ['username', 'Username'], ['url', 'URL', 'wide']], line: item => [text(item.network), text(item.url) || text(item.username)] }
 const contact = [['name', 'Name'], ['label', 'Title'], ['email', 'Email'], ['phone', 'Phone'], ['url', 'Website', 'wide'], ['location.city', 'City'], ['location.region', 'Region']]
 
 // Open rows stay open when the view changes.
@@ -274,7 +274,7 @@ function Form({ edit }) {
         <Summary id="basics" open={open} toggle={() => setOpen('basics', !open)} line={[text(basics.name) || 'Your name', some([basics.label, basics.email, basics.phone, basics.location?.city], ' · ')]}/>
         {open && <div id="basics.panel" className="grid grid-cols-[minmax(0,1fr)] gap-5 pt-2 pr-3 pb-5 pl-7">
           <div className={grid}>{contact.map(([key, label, type]) => <Field key={key} edit={edit} path={'basics.' + key} label={label} type={type}/>)}</div>
-          <div><h3 className="mb-1 font-medium">Profiles</h3><Entries edit={edit} path="basics.profiles" kind={profiles}/></div>
+          <div><h3 className="mb-1 font-medium">Links</h3><Entries edit={edit} path="basics.profiles" kind={profiles}/></div>
         </div>}
       </Card>
     </section>
