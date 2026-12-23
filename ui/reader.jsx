@@ -2,9 +2,11 @@ import { ArrowLeft, ArrowRight, Bookmark, BookmarkCheck, CalendarDays, Check, Ex
 import { useEffect, useMemo, useState } from 'react'
 import { Button, buttonVariants } from './components/button'
 import { Card, CardContent, CardHeader, CardTitle } from './components/card'
+import { openDocument } from './document'
 import { Loading, MatchBadge, Monogram, Problem, Skeleton, TaskStatus } from './parts'
 import { blocks } from './posting'
-import { api, navigate, providers, run, useProvider, useTask } from './state'
+import { ResumeInUse } from './profiles'
+import { about, api, navigate, preferences, profileOf, providers, run, useProvider, useStore, useTask } from './state'
 import { age, companyName, day, httpsUrl, sentence, whereabouts } from './text'
 
 const parts = [['role', 'Role', 30], ['skills', 'Skills', 25], ['experience', 'Experience', 15], ['geography', 'Location', 12], ['employer', 'Employer', 10], ['freshness', 'Freshness', 8]]
@@ -15,17 +17,29 @@ export function Reader({ id, job, started, onSave, onDismiss }) {
   const [full, setFull] = useState(null)
   const [error, setError] = useState('')
   const provider = useProvider()
-  const task = useTask('fit:' + id)
+  const { data: prefs } = useStore(preferences)
+  const profile = prefs?.active
+  const key = `fit:${id}:${profile}`
+  const task = useTask(key)
+  // The last words typed in the resume may not be saved yet.
+  const saved = () => openDocument(profileOf(prefs)?.resume ?? '').flush()
   const load = () => {
     setError('')
     let current = true
-    api('/api/jobs/' + id).then(data => current && setFull(data), err => current && setError(err.message))
+    // With unsaved words no stored result can be trusted. The Resume page shows the save error.
+    saved().then(() => true, () => false).then(async clean => {
+      const data = await api(about('/api/jobs/' + id, profile))
+      if (current) setFull(clean ? data : { ...data, resume: null })
+    }).catch(err => current && setError(err.message))
     return () => { current = false }
   }
-  useEffect(load, [id])
+  // Read again after a check, because the resume may have changed while it ran.
+  useEffect(load, [id, profile, task.value])
+  // Another window may have changed the resume.
+  useEffect(() => { addEventListener('focus', load); return () => removeEventListener('focus', load) }, [id, profile])
   const role = job ?? full
   const posting = useMemo(() => full && blocks(full.description), [full])
-  const check = provider => run('fit:' + id, provider, provider => api(`/api/jobs/${id}/assess`, { provider }))
+  const check = provider => run(key, provider, async provider => { await saved(); return api(about(`/api/jobs/${id}/assess`, profile), { provider }) })
   if (!role) return <div className="p-6 sm:p-8">{error
     ? <Problem retry={load}>{error === 'Listing not found' ? 'This role is no longer stored. Choose another from the list.' : error}</Problem>
     : <Loading label="Loading the role" className="h-20" rows={4}/>}</div>
@@ -64,6 +78,7 @@ export function Reader({ id, job, started, onSave, onDismiss }) {
             <th scope="row" className="py-1.5 text-left font-normal">{label}</th>
             <td className="py-1.5 text-right">{Math.round(job.components[key])} <span className="text-muted-foreground">of {most}</span></td></tr>)}</tbody>
         </table></details>
+        <p className="mt-4 text-sm text-muted-foreground empty:hidden"><ResumeInUse prefs={prefs}/></p>
         <div className="mt-5 border-t pt-4">
           <Button variant="outline" size="sm" className="w-full" disabled={task.running} onClick={() => check(provider)}><Sparkles/>Check my fit with {providers[provider]}</Button>
         </div></CardContent>
@@ -72,7 +87,8 @@ export function Reader({ id, job, started, onSave, onDismiss }) {
       <div className="min-w-0 max-w-[68ch] @min-[760px]:col-start-1 @min-[760px]:row-start-1">
         {(task.running || task.error || task.value) && <Card as="section" aria-label="Your fit" className="mb-9"><CardContent>
           <TaskStatus task={task} doing="Checking your fit" start={check}/>
-          {task.value && !task.running && !task.error && <Fit fit={task.value}/>}
+          {task.value && !task.running && !task.error && (!full ? <Loading label="Loading your fit" rows={1}/> : full.resume === task.value.resume ? <Fit fit={task.value}/>
+            : <p role="status" className="text-muted-foreground">Your resume changed after the last check. Check again to see your fit.</p>)}
         </CardContent></Card>}
         <section aria-label="Posting" className="text-[0.9375rem] leading-[1.6] wrap-anywhere">
           {!posting ? !error && <div className="grid gap-3" aria-busy="true">{['w-1/3', 'w-full', 'w-11/12', 'w-full', 'w-2/3', 'w-full', 'w-5/6'].map((w, i) => <Skeleton key={i} className={'h-4 ' + w}/>)}</div>

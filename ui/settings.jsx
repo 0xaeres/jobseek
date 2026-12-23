@@ -7,7 +7,7 @@ import { Select } from './components/select'
 import { openGmailSettings } from './connection'
 import { Choice, Loading, Page, Problem } from './parts'
 import { Check, PreferencesForm } from './preferences'
-import { DeleteProfile } from './profiles'
+import { DeleteProfile, ProfileResume } from './profiles'
 import { gmail, preferences, providers, savePreferences, setHourly, setProvider, useHourly, useProvider, useResource } from './state'
 import { companyName, count } from './text'
 
@@ -24,7 +24,7 @@ export function Settings() {
     <Section title="Assistant" help="Used for tailoring, letters, fit checks, startup search and next steps. It uses your own login.">
       <Choice label="Assistant" options={providers} value={useProvider()} onChange={setProvider}/></Section>
     <Section title="Search profile" help={prefs ? <>These settings belong to “{prefs.name}” and decide which roles it lists and how they are ranked.{prefs.profiles.length > 1 && ' To edit another profile, open it in Jobs first.'}</> : 'These decide which roles are listed and how they are ranked.'}>
-      {prefs ? <><PreferencesForm key={prefs.active} prefs={prefs} full/><DeleteProfile prefs={prefs}/></> : waiting}</Section>
+      {prefs ? <><PreferencesForm key={prefs.active} prefs={prefs} full/><ProfileResume key={'resume-' + prefs.active} prefs={prefs}/><DeleteProfile prefs={prefs}/></> : waiting}</Section>
     <Section title="Job boards" help="Public company boards that Jobseek reads for roles. All your search profiles share this list.">{prefs ? <Boards boards={prefs.boards}/> : waiting}</Section>
     <Section title="Automatic refresh" help="Off unless you turn it on.">
       <Check role="switch" checked={useHourly()} onChange={e => setHourly(e.target.checked)}>Look for new roles every hour while Jobseek is open</Check>

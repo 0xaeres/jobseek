@@ -4,7 +4,7 @@ import { Badge } from './components/badge'
 import { Card } from './components/card'
 import { Button, buttonVariants } from './components/button'
 import { Empty, Loading, Page, Problem, TaskStatus } from './parts'
-import { Switcher } from './profiles'
+import { ResumeInUse, Switcher } from './profiles'
 import { about, api, insights, preferences, providers, run, useProvider, useResource, useStore, useTask } from './state'
 import { companyName, count, day } from './text'
 
@@ -38,7 +38,7 @@ export function Insights() {
   }
   const shown = skills.filter(s => s.support === 'shown')
   const toggle = skill => setChosen(chosen.includes(skill) ? chosen.filter(s => s !== skill) : [...chosen, skill])
-  return <Page title="Skill insights" actions={<Switcher/>} help={<>Choose up to three gaps to close, then plan how. Based on {count(sample.roles, 'role')} at {count(sample.companies, 'company', 'companies')}{sample.date && `, last read ${day(sample.date)}`}. Each company counts equally.</>}>
+  return <Page title="Skill insights" actions={<Switcher/>} help={<>Choose up to three gaps to close, then plan how. Based on {count(sample.roles, 'role')} at {count(sample.companies, 'company', 'companies')}{sample.date && `, last read ${day(sample.date)}`}. Each company counts equally. <ResumeInUse prefs={prefs}/></>}>
     {error && <div className="mb-6"><Problem retry={insights.load}>{error}</Problem></div>}
     <div className="grid gap-10">
       {groups.map(([kind, title, help]) => <Group key={kind} title={title} help={help} skills={skills.filter(s => s.suggestion === kind)} chosen={chosen} toggle={toggle}/>)}

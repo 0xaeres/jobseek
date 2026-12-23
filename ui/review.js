@@ -1,8 +1,9 @@
 import { openDocument } from './document'
 import { applyEdits, outdated, place } from './edits'
-import { api, createStore, forget, run, unsaved, useStore } from './state'
+import { about, api, createStore, forget, preferences, profileOf, run, unsaved, useStore } from './state'
 
 // A review in progress: 'new' for a new application, 'master' for the master resume, or 'copy:<slug>'.
+// `profile` is the search profile a new application was started for, and `own` marks a copy that is a profile's resume.
 // It is kept until it is saved, discarded or the app closes. Nothing is written before that.
 const reviews = createStore({})
 export const useReview = key => useStore(reviews)[key]
@@ -73,23 +74,48 @@ export function ask(key, provider) {
     finally { if (review(key)?.id === id) put(key, { asking: false }) }
   })
 }
+// The resume a new application starts from. Its profile may have been deleted since, which leaves the master.
+export function basis({ profile }, prefs = preferences.get().data) {
+  const found = profileOf(prefs, profile)
+  return { gone: !!prefs && !!profile && !found, slug: found?.resume ?? '', name: found?.name }
+}
+async function baseOf(item) {
+  const { gone, slug } = basis(item)
+  await openDocument(slug).flush()
+  if (gone) return item.base ?? api('/api/resume')
+  try { return await api(about('/api/resume', item.profile)) }
+  catch (error) {
+    if (error.status !== 410) throw error
+    // Another window deleted the profile. The text already sent once may be sent again, but no other resume without saying so.
+    if (item.base) return item.base
+    // Kept even with nothing typed, so the page can say what happened.
+    put('new', { started: true })
+    throw new Error(`The search profile “${item.profileName}” was deleted, so nothing was sent. Try again to use your master resume.`)
+  }
+}
 async function revise(key, id, provider) {
   const sent = review(key), slug = slugOf(key)
   let base, saved = null, jobText = sent.text
-  await openDocument(slug || '').flush()
   if (slug) {
+    await openDocument(slug).flush()
     const { resume, meta } = await api('/api/variants/' + slug)
     base = resume
     jobText = meta.jobText ?? ''
     // A rewrite already under review is still measured against the text it started from.
     const start = name => sent[name] ? sent.saved[name] : meta[name] ?? ''
     saved = { letter: start('letter'), outreach: start('outreach'), answers: meta.answers ?? [] }
-  } else base = await api('/api/resume')
+  } else if (key === 'new') base = await baseOf(sent)
+  else {
+    await openDocument('').flush()
+    base = await api('/api/resume')
+  }
   const answers = [...sent.proposal || !saved ? sent.answers : saved.answers]
   if (sent.proposal?.question && sent.answer.trim()) answers.push({ question: sent.proposal.question, answer: sent.answer.trim() })
   const data = await api('/api/build', { provider, resume: base, application: key === 'new', instruction: sent.instruction.trim(), answers,
     jobUrl: key === 'new' ? sent.url.trim() : '', jobText,
     letter: sent.letter || saved?.letter || '', outreach: sent.outreach || saved?.outreach || '' })
+  // The resume of a profile has no letter or email.
+  if (sent.own) data.letter = data.outreach = ''
   // Discarded, or replaced by another role, while the assistant was working.
   if (review(key)?.id !== id) return
   const now = review(key)
@@ -147,5 +173,5 @@ async function write(key) {
     await api(path + '/documents', { ...body, resume: next }, 'PUT')
   })
   end(key)
-  return slug ? `applications/${slug}/resume` : 'resume'
+  return !slug ? 'resume' : item.own ? 'resume/' + slug : `applications/${slug}/resume`
 }

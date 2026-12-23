@@ -251,6 +251,18 @@ export async function createProfile(input) {
   await choose(api(about('/api/search-profiles'), input))
   refreshJobs(true)
 }
+// Every profile says which resume it uses. Without one of its own that is the master.
+export const profileOf = (prefs, id = prefs?.active) => prefs?.profiles.find(p => p.id === id)
+export const ownerOf = (prefs, slug) => slug ? prefs?.profiles.find(p => p.resume === slug) : undefined
+
+// Makes the resume of a profile (POST), marks master changes as checked (PUT) or goes back to the master (DELETE).
+export async function changeResume(profile, body, method) {
+  const data = await api(`/api/search-profiles/${profile}/resume`, body, method)
+  if (profile === here()) preferences.put(data)
+  else preferences.load()
+  if (method === 'DELETE' && jobs.get().rows) loadJobs(true).catch(() => { /* Jobs explains a list it cannot load */ })
+  return data
+}
 // The server no longer knows a profile. If it is the one shown here, another window deleted it.
 async function reopen() {
   const data = await api('/api/preferences').catch(() => null)

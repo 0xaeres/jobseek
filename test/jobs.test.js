@@ -167,7 +167,9 @@ test('Preferences restore starter boards and jobs routes list, detail and assess
   assert.equal((await (await fetch(jobs + '/abc')).json()).description, listing.description);
   assert.equal((await fetch(jobs + '/dead')).status, 404);
   const response = await fetch(jobs + '/abc/assess', { method: 'POST', body: JSON.stringify({ provider: 'claude' }) });
-  assert.deepEqual(await response.json(), reply);
+  const { resume: read, ...fit } = await response.json();
+  assert.deepEqual(fit, reply);
+  assert.match(read, /^[a-f0-9]{64}$/);
 }));
 
 import { remember, listings, updateListing } from '../lib/listings.js';

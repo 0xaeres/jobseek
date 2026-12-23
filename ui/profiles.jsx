@@ -1,10 +1,12 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Check, ChevronDown, Plus } from 'lucide-react'
-import { Button } from './components/button'
+import { Button, buttonVariants } from './components/button'
 import { Popover, PopoverContent, PopoverTrigger } from './components/popover'
-import { Problem } from './parts'
+import { openDocument } from './document'
+import { Ask, Problem } from './parts'
 import { split, Text } from './preferences'
-import { createProfile, deleteProfile, openProfile, preferences, useStore } from './state'
+import { changeResume, createProfile, deleteProfile, navigate, openProfile, preferences, profileOf, useStore } from './state'
+import { and } from './text'
 import { cn } from './utils'
 
 const MOST = 8
@@ -59,8 +61,79 @@ function NewProfile({ from, done }) {
   </form>
 }
 
+export const quoted = name => `“${name}”`
+
+// Names the resume in use when it is not the plain master.
+export function ResumeInUse({ prefs }) {
+  const own = profileOf(prefs)
+  if (own?.problem === 'missing') return <span className="wrap-anywhere">The resume made for {quoted(own.name)} is gone, so your master resume is used. <a className="link" href="#/settings">Open Settings</a> to make a new one.</span>
+  return own?.resume ? <span className="wrap-anywhere">Compared with <a className="link" href={'#/resume/' + own.resume}>your {quoted(own.name)} resume</a>.</span> : null
+}
+
+// An edit to the master may still be on its way when a page that compares with it opens.
+export function useSavedMaster() {
+  useEffect(() => {
+    const master = openDocument('')
+    if (master.dirty()) master.flush().catch(() => { /* the Resume page shows the save error */ }).then(preferences.load)
+  }, [])
+}
+
+const sectionNames = { basics: 'title and summary', skills: 'technical skills', work: 'professional experience', projects: 'projects', education: 'education', awards: 'awards' }
+
+const focusOnce = element => element?.focus()
+// Shown on a profile's resume, and in Settings with a link to it, until the reader has looked at what changed in the master.
+export function MasterChanged({ profile: { id, resume, changed }, link }) {
+  const [state, setState] = useState({})
+  const names = Object.keys(sectionNames).filter(key => key in changed).map(key => sectionNames[key])
+  async function check() {
+    setState({ busy: true })
+    try { await changeResume(id, { changed }, 'PUT'); setState({ checked: true }) }
+    catch (error) { setState({ error: error.message }) }
+  }
+  // The button goes away with the notice, so focus moves to what replaced it.
+  if (!names.length) return state.checked && <p role="status" tabIndex={-1} ref={focusOnce} className="text-sm text-muted-foreground outline-none!">Marked as checked.</p>
+  return <section aria-label="Master resume changed" className="grid gap-3 rounded-lg bg-caution-wash px-4 py-3">
+    <p className="max-w-[68ch] text-caution">Your master resume has changed since you made or last checked this one: {and(names)}. Copy over what belongs here.</p>
+    {state.error && <Problem>{state.error}</Problem>}
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm"><Button variant="outline" size="sm" disabled={state.busy} onClick={check}>Mark as checked</Button>
+      <a className="link" href="#/resume">Open master resume</a>{link && <a className="link" href={'#/resume/' + resume}>Open this profile’s resume</a>}</div>
+  </section>
+}
+
+// Which resume a profile uses, in its settings card.
+export function ProfileResume({ prefs }) {
+  const profile = profileOf(prefs), { id, resume, problem } = profile, name = quoted(profile.name)
+  const [state, setState] = useState({})
+  const [asking, setAsking] = useState(false)
+  useSavedMaster()
+  async function make() {
+    setState({ busy: true })
+    try {
+      await openDocument('').flush()
+      const data = await changeResume(id, {})
+      navigate('review/' + profileOf(data, id).resume)
+    } catch (error) { setState({ error: error.message }) }
+  }
+  return <section aria-label="Resume for this profile" className="mt-6 grid justify-items-start gap-3 border-t pt-5 wrap-anywhere">
+    <h3 className="font-semibold">Resume for this profile</h3>
+    {problem === 'unreadable' ? <Problem>The resume of {name} could not be read, so its roles cannot be ranked. Repair {resume}.json in the variants folder of the Jobseek data folder, or use the master resume.</Problem>
+      : <p className="max-w-[68ch] text-muted-foreground">{resume ? `${name} has its own resume. Ranking, fit checks, skill insights, startup search and new applications use it.`
+        : problem ? `The resume made for ${name} is gone, so your master resume is used.`
+        : `${name} uses your master resume. You can make a copy for it and sharpen that for these roles, with the kinds of role and the note saved above filled in. The master stays as it is.`}</p>}
+    {resume && !problem && <MasterChanged profile={profile} link/>}
+    {state.error && <Problem>{state.error}</Problem>}
+    <div className="flex flex-wrap gap-2">
+      {resume && !problem && <a className={buttonVariants({ variant: 'outline' })} href={'#/resume/' + resume}>Open resume</a>}
+      {!resume && <Button variant="outline" disabled={state.busy} onClick={make}>{state.busy ? 'Making…' : 'Make a resume for this profile'}</Button>}
+      {(resume || problem) && <Button variant="ghost" onClick={() => setAsking(true)}>Use the master resume</Button>}</div>
+    <Ask open={asking} onClose={() => setAsking(false)} title="Use the master resume?" action="Use the master resume" run={() => changeResume(id, {}, 'DELETE')}>
+      {name} is ranked against your master resume from now on. {problem === 'missing' ? 'Its own resume is already gone.' : 'Its own resume is not deleted. It moves to Applications as an ordinary copy and cannot be linked again.'}</Ask>
+  </section>
+}
+
 // Asks in place. The last profile has no button, because it cannot be deleted.
-export function DeleteProfile({ prefs: { active, name, profiles } }) {
+export function DeleteProfile({ prefs }) {
+  const { active, name, profiles } = prefs
   const [state, setState] = useState({})
   // Another window can delete the profile on screen, so a question only stands for the profile it was asked about.
   const asking = state.asking === active
@@ -73,7 +146,7 @@ export function DeleteProfile({ prefs: { active, name, profiles } }) {
   return <div className="mt-6 border-t pt-5 wrap-anywhere">
     {asking ? <div role="group" aria-label={`Delete ${name}`} className="grid gap-3">
       <p className="font-medium">Delete “{name}”?</p>
-      <p className="max-w-[68ch] text-muted-foreground">Its search settings are removed and cannot be restored. Saved and applied roles stay, and so do your applications.</p>
+      <p className="max-w-[68ch] text-muted-foreground">Its search settings are removed and cannot be restored. Saved and applied roles stay, and so do your applications.{profileOf(prefs).resume && ' Its resume moves to Applications.'}</p>
       {state.error && <Problem>{state.error}</Problem>}
       <div className="flex flex-wrap gap-2">
         <Button variant="outline" autoFocus disabled={state.busy} onClick={() => setState({ kept: true })}>Keep profile</Button>

@@ -4,7 +4,7 @@ import { delivery, gmailCompose, noContact, writeOutreach } from './lib/outreach
 import { research } from './lib/research.js';
 import { build } from './lib/builder.js';
 import { assessListing, getListing, listings, updateListing } from './lib/listings.js';
-import { createProfile, deleteProfile, openProfile, preferences, savePreferences, search, storedJobs } from './lib/jobs.js';
+import { checkResume, contentHash, createProfile, deleteProfile, linkedSlugs, makeResume, openProfile, preferences, resumeOf, savePreferences, search, storedJobs, unlinkResume, withResumes } from './lib/jobs.js';
 import { runDiscovery, leads } from './lib/discover.js';
 import { renderLetter } from './lib/render.js';
 import { createServer } from 'node:http';
@@ -24,6 +24,7 @@ const send = (res, status, type, body) => {
   res.end(body);
 };
 const json = (res, status, obj) => send(res, status, 'application/json', JSON.stringify(obj));
+const settings = (res, prefs, status = 200) => json(res, status, withResumes(prefs));
 
 async function body(req) {
   let size = 0;
@@ -94,27 +95,37 @@ const server = createServer(async (req, res) => {
       return send(res, 200, 'text/html; charset=utf-8', render(validate(await body(req))));
     if (pathname === '/api/research' && req.method === 'POST') return json(res, 200, await research(await body(req)));
     if (pathname === '/api/build' && req.method === 'POST') return json(res, 200, await build(await body(req)));
-    if (pathname === '/api/preferences' && req.method === 'GET') return json(res, 200, preferences(profile));
-    if (pathname === '/api/preferences' && req.method === 'PUT') return json(res, 200, savePreferences(await body(req), profile));
-    if (pathname === '/api/search-profiles' && req.method === 'POST') return json(res, 201, createProfile(await body(req), profile));
-    const own = /^\/api\/search-profiles\/([\w-]+)(\/open)?$/.exec(pathname);
-    if (own?.[2] && req.method === 'POST') return json(res, 200, openProfile(own[1]));
-    if (own && !own[2] && req.method === 'DELETE') return json(res, 200, deleteProfile(own[1]));
-    if (pathname === '/api/jobs' && req.method === 'POST') return json(res, 200, await search(await body(req), read(), profile));
+    if (pathname === '/api/preferences' && req.method === 'GET') return settings(res, preferences(profile));
+    if (pathname === '/api/preferences' && req.method === 'PUT') return settings(res, savePreferences(await body(req), profile));
+    if (pathname === '/api/search-profiles' && req.method === 'POST') return settings(res, createProfile(await body(req), profile), 201);
+    const own = /^\/api\/search-profiles\/([\w-]+)(?:\/(open|resume))?$/.exec(pathname);
+    if (own?.[2] === 'open' && req.method === 'POST') return settings(res, openProfile(own[1]));
+    if (own?.[2] === 'resume' && req.method === 'POST') return settings(res, makeResume(own[1]));
+    if (own?.[2] === 'resume' && req.method === 'PUT') return settings(res, checkResume(own[1], (await body(req))?.changed));
+    if (own?.[2] === 'resume' && req.method === 'DELETE') return settings(res, unlinkResume(own[1]));
+    if (own && !own[2] && req.method === 'DELETE') return settings(res, deleteProfile(own[1]));
+    if (pathname === '/api/jobs' && req.method === 'POST') return json(res, 200, await search(await body(req), resumeOf(profile), profile));
     // A posting's address finds its role whichever profile it belongs to.
     if (pathname === '/api/jobs' && req.method === 'GET' && searchParams.has('url'))
       return json(res, 200, listings().filter(job => job.url === searchParams.get('url')));
-    if (pathname === '/api/jobs' && req.method === 'GET') return json(res, 200, storedJobs(read(), preferences(profile)));
+    if (pathname === '/api/jobs' && req.method === 'GET') return json(res, 200, storedJobs(resumeOf(profile), preferences(profile)));
     if (pathname === '/api/insights' && (req.method === 'GET' || req.method === 'POST')) {
-      const report = insights(listings(), read(), preferences(profile));
-      return json(res, 200, req.method === 'GET' ? report : await studyPlan(report, read(), await body(req)));
+      const resume = resumeOf(profile), report = insights(listings(), resume, preferences(profile));
+      return json(res, 200, req.method === 'GET' ? report : await studyPlan(report, resume, await body(req)));
     }
-    if (pathname === '/api/discover' && req.method === 'POST') return json(res, 200, await runDiscovery(await body(req), read(), { profile }));
+    if (pathname === '/api/discover' && req.method === 'POST') return json(res, 200, await runDiscovery(await body(req), resumeOf(profile), { profile }));
     if (pathname === '/api/leads' && req.method === 'GET') return json(res, 200, leads());
     const job = /^\/api\/jobs\/([a-f0-9]+)(\/assess)?$/.exec(pathname);
-    if (job && !job[2] && req.method === 'GET') return json(res, 200, getListing(job[1]));
-    if (job?.[2] && req.method === 'POST')
-      return json(res, 200, await assessListing(job[1], read(), (await body(req))?.provider));
+    // `resume` identifies the text a fit result belongs to, so a result is never shown for another one.
+    if (job && !job[2] && req.method === 'GET') {
+      let resume = null;
+      try { resume = contentHash(resumeOf(profile)); } catch { /* the posting can still be read */ }
+      return json(res, 200, { ...getListing(job[1]), resume });
+    }
+    if (job?.[2] && req.method === 'POST') {
+      const { provider } = await body(req) ?? {}, resume = resumeOf(profile);
+      return json(res, 200, { ...await assessListing(job[1], resume, provider), resume: contentHash(resume) });
+    }
     if (job && !job[2] && req.method === 'PUT') return json(res, 200, updateListing(job[1], await body(req)));
     const doc = /^\/api\/variants\/([a-z0-9-]+)\/(documents|letter\.pdf|letter)$/.exec(pathname);
     if (doc && doc[2] === 'documents' && req.method === 'PUT') {
@@ -140,7 +151,8 @@ const server = createServer(async (req, res) => {
       write(resume);
       return json(res, 201, resume);
     }
-    if (pathname === '/api/resume' && req.method === 'GET') return json(res, 200, read());
+    // With a profile this is the resume that profile uses, which may be its own copy.
+    if (pathname === '/api/resume' && req.method === 'GET') return json(res, 200, profile === undefined ? read() : resumeOf(profile));
     if (pathname === '/api/resume' && req.method === 'PUT') {
       write(await body(req));
       return json(res, 200, { ok: true });
@@ -162,7 +174,7 @@ const server = createServer(async (req, res) => {
       return json(res, 200, { ok: true });
     }
     if (pathname === '/api/claims' && req.method === 'POST') return json(res, 200, variants.check(await body(req)));
-    if (pathname === '/api/variants' && req.method === 'GET') return json(res, 200, variants.list());
+    if (pathname === '/api/variants' && req.method === 'GET') return json(res, 200, variants.list(linkedSlugs()));
     if (pathname === '/api/variants' && req.method === 'POST') return json(res, 200, { slug: variants.create(await body(req)) });
     const vm = /^\/api\/variants\/([^/]*?)(\/export\.(pdf|json))?$/.exec(pathname);
     if (vm) {

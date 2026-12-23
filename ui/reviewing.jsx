@@ -7,9 +7,10 @@ import { Input } from './components/input'
 import { Textarea } from './components/textarea'
 import { elsewhere, place, plain, wordDiff } from './edits'
 import { Ask, Choice, ExternalLink, Loading, Monogram, Offline, Page, Problem, TaskStatus } from './parts'
-import { ask, begin, check, dropHeld, edit, end, goTo, save, started, takeHeld, useReview } from './review'
+import { ask, basis, begin, check, dropHeld, edit, end, goTo, save, started, takeHeld, useReview } from './review'
 import { cn } from './utils'
-import { api, applications, navigate, providers, useProvider, useTask } from './state'
+import { quoted } from './profiles'
+import { api, applications, navigate, ownerOf, preferences, profileOf, providers, useProvider, useResource, useTask } from './state'
 import { and, companyName, count, whereabouts } from './text'
 import { EmailEditor, explain, Writing } from './writing'
 
@@ -101,7 +102,7 @@ function Reply({ id, item }) {
 
     <div className="mt-5 grid gap-6">
     {current === 'fit' && <>
-      {requirements.length > 0 && <Section title="Requirements and evidence" help="Each quote is an exact line from your master resume or your answers."><Requirements requirements={requirements} resume={base}/></Section>}
+      {requirements.length > 0 && <Section title="Requirements and evidence" help="Each quote is an exact line from your resume or your answers."><Requirements requirements={requirements} resume={base}/></Section>}
       {revise}
     </>}
 
@@ -158,7 +159,7 @@ function Reply({ id, item }) {
       {question && item.answer.trim() && !task.running && <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-caution"><p>Your answer is not in the draft yet.</p><Button variant="outline" size="sm" onClick={() => ask(id, provider)}>Use my answer</Button></div>}
       <div className="flex flex-wrap items-center gap-2">
         {!last && <Button onClick={() => go(at + 1)}>Next: {steps[at + 1][1].toLowerCase()}<ArrowRight/></Button>}
-        <Button variant={last ? 'default' : 'outline'} disabled={state.busy || task.running} onClick={finish}>{state.busy ? 'Saving…' : actions[id] ?? 'Apply to this application'}</Button>
+        <Button variant={last ? 'default' : 'outline'} disabled={state.busy || task.running} onClick={finish}>{state.busy ? 'Saving…' : actions[id] ?? (item.own ? 'Apply to this resume' : 'Apply to this application')}</Button>
         {at > 0 && <Button variant="ghost" className="max-sm:hidden" onClick={() => go(at - 1)}><ArrowLeft/>Back</Button>}
         <span className="ml-auto text-sm text-muted-foreground max-sm:hidden">{task.running ? 'Wait for the revision before saving.' : 'Nothing is saved yet.'}</span>
         <Button variant="ghost" className="text-muted-foreground" disabled={state.busy} onClick={() => setAsking(true)}>Discard</Button>
@@ -168,43 +169,66 @@ function Reply({ id, item }) {
   </div>
 }
 
-// Asks the assistant about an existing resume: the master, or one application's copy.
-export function Builder({ id, what }) {
+// Asks the assistant about an existing resume: the master, an application's copy or a profile's resume. `start` fills in a new review.
+export function Builder({ id, what, start }) {
   const item = useReview(id)
   const provider = useProvider()
   const task = useTask('build:' + item?.id)
-  useEffect(() => { if (!item) begin(id) }, [id, item])
+  // Text filled in by Jobseek is replaced when it is out of date. Text typed by the reader is kept.
+  const instruction = start?.instruction ?? ''
+  useEffect(() => { if (!item || !started(item) && item.instruction !== instruction) begin(id, start) }, [id, item, instruction])
   if (!item) return null
   if (item.proposal) return <Reply id={id} item={item}/>
   return <Card className="max-w-[760px]"><CardContent><form className="grid gap-5" onSubmit={e => { e.preventDefault(); ask(id, provider) }}>
     <Labelled label="Focus or extra facts (optional)"><Textarea rows={4} maxLength={4000} value={item.instruction} onChange={e => edit(id, { instruction: e.target.value })}
       placeholder="Target applied AI roles. Focus on retrieval quality and latency."/></Labelled>
-    <p className="text-sm text-muted-foreground">Leave this blank for a general review of what changed, how you measured it and what you did yourself. {providers[provider]} receives {what}, including your name. It does not receive your email, phone or links in your contact details.</p>
+    <p className="text-sm text-muted-foreground wrap-anywhere">Leave this blank for a general review of what changed, how you measured it and what you did yourself. {providers[provider]} receives {what}, including your name. It does not receive your email, phone or links in your contact details.</p>
     <Button type="submit" disabled={task.running} className="justify-self-start">Review with {providers[provider]}</Button>
     <Offline>The assistant needs a connection.</Offline>
     <TaskStatus task={task} doing="Reviewing your resume" start={provider => ask(id, provider)}/>
   </form></CardContent></Card>
 }
 
-export const MasterReview = () => <Page title="Ask the builder" help="It suggests edits to your resume. You decide on each one before anything changes." actions={<a className="link text-sm" href="#/resume">Back to master resume</a>}><Builder id="master" what="your master resume"/></Page>
+const reviewHelp = 'The builder suggests edits to your resume. You decide on each one before anything changes.'
+export const ResumeReview = ({ detail }) => detail ? <ProfileReview key={detail} slug={detail}/>
+  : <Page title="Ask the builder" help={reviewHelp} actions={<a className="link text-sm" href="#/resume">Back to master resume</a>}><Builder id="master" what="your master resume"/></Page>
+
+// The first review of a profile's resume starts from what its profile looks for. Nothing is sent until the reader asks.
+function ProfileReview({ slug }) {
+  const { data: prefs, error } = useResource(preferences)
+  const owner = ownerOf(prefs, slug)
+  // Once unlinked it is an ordinary copy, whose review has its own page.
+  const other = prefs && !owner
+  useEffect(() => { if (other) navigate(`applications/${slug}/review`, true) }, [other, slug])
+  if (!owner) return <Page title="Ask the builder">{error && !prefs ? <Problem retry={preferences.load}>{error}</Problem> : <Loading label="Loading the resume" rows={3} className="h-16"/>}</Page>
+  const instruction = [`Aim this resume at these kinds of role: ${owner.roleFamilies.join(', ').slice(0, 3000)}.`, owner.focus && `What to lead with: ${owner.focus}`].filter(Boolean).join('\n')
+  return <Page title={<span className="wrap-anywhere">Resume for {owner.name}</span>} help={reviewHelp} actions={<a className="link text-sm" href={'#/resume/' + slug}>Edit it yourself</a>}>
+    <Builder id={'copy:' + slug} what={`your ${quoted(owner.name)} resume`} start={{ own: true, instruction }}/></Page>
+}
 
 export function NewApplication({ jobId }) {
+  const { data: prefs, error: unread } = useResource(preferences)
+  const current = profileOf(prefs)
   const item = useReview('new')
   const provider = useProvider()
   const task = useTask('build:' + item?.id)
   const [error, setError] = useState('')
-  const mine = item && (!jobId || item.jobId === jobId)
-  const other = item && !mine && started(item)
+  // A draft with nothing typed yet follows the profile on screen. Any other keeps the one it was started for.
+  const stale = item && current && !started(item) && (item.profile !== current.id || item.instruction !== current.focus)
+  const mine = item && !stale && (!jobId || item.jobId === jobId)
+  const other = item && !stale && !mine && started(item)
   function load(replace) {
     setError('')
     if (mine || other && !replace) return
-    if (!jobId) return begin('new')
-    let current = true
-    api('/api/jobs/' + jobId).then(({ url, company, title, location, description }) => current && begin('new', { jobId, url, company: companyName(company), title, location,
-      text: [companyName(company), title, location, description].join('\n').slice(0, 16000) }), err => current && setError(err.message))
-    return () => { current = false }
+    if (!current) return
+    const start = { profile: current.id, profileName: current.name, instruction: current.focus }
+    if (!jobId) return begin('new', start)
+    let here = true
+    api('/api/jobs/' + jobId).then(({ url, company, title, location, description }) => here && begin('new', { ...start, jobId, url, company: companyName(company), title, location,
+      text: [companyName(company), title, location, description].join('\n').slice(0, 16000) }), err => here && setError(err.message))
+    return () => { here = false }
   }
-  useEffect(() => load(), [jobId, mine])
+  useEffect(() => load(), [jobId, mine, current?.id, current?.focus])
   const title = item?.proposal ? 'Review your application' : 'New application'
   if (error) return <Page title={title}><Problem retry={() => load()}>{error === 'Listing not found' ? 'This role is no longer stored. Go back to Jobs and choose another.' : error}</Problem></Page>
   if (other) return <Page title="You have an unsaved draft">
@@ -212,15 +236,21 @@ export function NewApplication({ jobId }) {
     <div className="mt-5 flex flex-wrap gap-2"><Button onClick={() => navigate('applications/new', true)}>Continue that draft</Button>
       <Button variant="destructive" onClick={() => load(true)}>Discard it and start this role</Button></div>
   </Page>
+  if (!item && !prefs && unread) return <Page title={title}><Problem retry={preferences.load}>{unread}</Problem></Page>
   if (!item || !mine) return <Page title={title}><Loading label="Loading the role" rows={3} className="h-16"/></Page>
   const role = <div className="flex items-center gap-3.5"><Monogram name={item.company} className="size-10"/><div className="min-w-0"><p className="text-lg font-medium">{item.title}, {item.company}</p><p className="text-muted-foreground">{item.location && <>{whereabouts(item.location)} · </>}<ExternalLink href={item.url}>Original posting</ExternalLink></p></div></div>
+  const { gone, slug, name } = basis(item, prefs)
+  const deleted = gone && <p role="status" className="mb-6 flex max-w-[76ch] gap-2 rounded-lg bg-caution-wash px-4 py-3 text-caution wrap-anywhere"><CircleAlert size={16} className="mt-0.5 shrink-0"/><span>The search profile {quoted(item.profileName)} was deleted. {item.base
+    ? 'This draft keeps the resume it started with, so you can still revise and save it.' : 'This application now starts from your master resume.'}</span></p>
   if (item.proposal) return <Page title={title}>
+    {deleted}
     {!item.jobId && item.title && <p className="-mt-6 mb-2 text-muted-foreground wrap-anywhere">{[item.title, item.company].filter(Boolean).join(', ')}</p>}
     {item.jobId && <div className="-mt-4 mb-5">{role}</div>}
     <Reply id="new" item={item}/>
   </Page>
   const posting = <Labelled label={item.jobId ? 'Posting text' : 'Or paste the job description'}><Textarea rows={item.jobId ? 14 : 8} maxLength={16000} value={item.text} onChange={e => edit('new', { text: e.target.value })}/></Labelled>
   return <Page title={title} help="An assistant drafts resume edits, a cover letter and an email. You review each one before anything is saved.">
+    {deleted}
     <Card className="max-w-[760px]"><CardContent><form className="grid gap-6" onSubmit={e => { e.preventDefault(); ask('new', provider) }}>
       {item.jobId ? <div className="wrap-anywhere">{role}
         <details className="mt-4"><summary className="w-fit text-sm text-muted-foreground">Read or edit the posting text</summary><div className="mt-3">{posting}</div></details></div>
@@ -230,7 +260,7 @@ export function NewApplication({ jobId }) {
       <div className="flex flex-wrap items-center gap-3"><Button type="submit" size="lg" disabled={task.running}>Draft with {providers[provider]}</Button><a className="link text-sm" href="#/settings">Change assistant</a></div>
       <Offline>The assistant needs a connection.</Offline>
       <TaskStatus task={task} doing="Drafting your application" start={provider => ask('new', provider)}/>
-      <p className="border-t pt-4 text-sm text-muted-foreground">{providers[provider]} receives the posting, this focus and your master resume, including your name, work, projects, skills and education. It does not receive your email, phone or links in your contact details.</p>
+      <p className="border-t pt-4 text-sm text-muted-foreground wrap-anywhere">{providers[provider]} receives the posting, this focus and your {slug ? quoted(name) : 'master'} resume, including your name, work, projects, skills and education. It does not receive your email, phone or links in your contact details.</p>
     </form></CardContent></Card>
   </Page>
 }

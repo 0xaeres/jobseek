@@ -11,8 +11,9 @@ import { FirstRun, Import, pasteText, useCVFile, useImport } from './imports'
 import { Pages } from './pages'
 import { Ask, Download, Loading, Notice, Page, Problem, SaveFailed } from './parts'
 import { Check } from './preferences'
+import { MasterChanged, quoted, useSavedMaster } from './profiles'
 import { assign, hint, missing as unfinished, keyOf, rewrite, valueAt } from './resume'
-import { api, createStore, navigate, preferences, useResource, useStore } from './state'
+import { api, createStore, navigate, ownerOf, preferences, useResource, useStore } from './state'
 import { cn } from './utils'
 
 const states = { editing: 'Editing', saving: 'Saving', saved: 'Saved', failed: 'Not saved' }
@@ -48,6 +49,8 @@ function setOpen(key, open) {
 export function Editor({ detail: slug }) {
   const doc = openDocument(slug)
   const { resume, problem } = useDocument(slug)
+  const { data: prefs, error: unread } = useResource(preferences)
+  useSavedMaster()
   const item = useImport()
   // Decided when the file is read, so clearing the name while editing does not end the session.
   const [first, setFirst] = useState(resume ? false : null)
@@ -58,12 +61,14 @@ export function Editor({ detail: slug }) {
   }, [doc])
   const filled = ['skills', 'work', 'projects', 'education', 'awards'].some(key => resume?.[key]?.length) || Object.values(resume?.basics ?? {}).some(value => text(value).trim())
   if (item && !slug) return <Import key={item.id} item={item} doc={doc} first={!!first} replaces={filled} done={() => setFirst(false)}/>
-  if (!resume && !problem || first === null) return <div className="p-6 sm:p-8"><Loading label="Loading your resume" className="h-14"/></div>
+  // What belongs above the form depends on the preferences. Waiting for them keeps the form from moving once it shows.
+  if (!resume && !problem || first === null || !prefs && !unread) return <div className="p-6 sm:p-8"><Loading label="Loading your resume" className="h-14"/></div>
   if (first) return <FirstRun doc={doc} done={() => setFirst(false)}/>
-  return <Workspace slug={slug} doc={doc}/>
+  return <Workspace slug={slug} doc={doc} prefs={prefs}/>
 }
 
-function Workspace({ slug, doc }) {
+function Workspace({ slug, doc, prefs }) {
+  const owner = ownerOf(prefs, slug)
   const { resume, meta, state, error, problem, missing, held, loading } = useDocument(slug)
   const [pane, setPane] = useState('edit')
   const [notice, setNotice] = useState(null)
@@ -132,18 +137,18 @@ function Workspace({ slug, doc }) {
       setTarget([`${path}.${near}`, path + '.add'])
     }
   }
-  const title = !slug ? 'Master resume' : [meta.company, meta.title].filter(Boolean).join(' · ') || slug
+  const title = !slug ? 'Master resume' : owner ? `Resume for ${owner.name}` : [meta.company, meta.title].filter(Boolean).join(' · ') || slug
   if (missing) return <Page title="Resume not found"><p className="mb-4 text-muted-foreground">Its application may have been deleted.</p><a href="#/applications" className="link">All applications</a></Page>
   // Undoing a removal is offered only while it is the last change.
   const removed = notice?.resume === resume && notice
   const nothing = readable && !Object.values(resume.basics ?? {}).some(value => text(value).trim()) && !sections.some(([key]) => resume[key]?.length)
   return <main className="flex h-full flex-col">
     <header className="flex h-16 shrink-0 items-center gap-2 border-b px-4 sm:px-6">
-      {slug && <a href={`#/applications/${slug}/resume`} className={cn(buttonVariants({ variant: 'ghost' }), '-ml-2 max-xl:w-8 max-xl:px-0')} title="Back to application"><ArrowLeft/><span className="max-xl:sr-only">Back to application</span></a>}
+      {slug && <a href={owner ? '#/resume' : `#/applications/${slug}/resume`} className={cn(buttonVariants({ variant: 'ghost' }), '-ml-2 max-xl:w-8 max-xl:px-0')} title={owner ? 'Master resume' : 'Back to application'}><ArrowLeft/><span className="max-xl:sr-only">{owner ? 'Master resume' : 'Back to application'}</span></a>}
       <h1 className="min-w-0 truncate text-xl font-semibold tracking-tight" title={title}>{title}</h1>
       <span role="status" className="ml-1 shrink-0 text-sm text-muted-foreground">{states[state]}</span>
       <div className="ml-auto flex shrink-0 gap-2">
-        <a href={slug ? `#/applications/${slug}/review` : '#/review'} aria-label="Ask the builder" title="Ask the builder" className={cn(buttonVariants({ variant: 'outline' }), 'max-lg:w-8 max-lg:px-0')}><Sparkles/><span className="max-lg:hidden">Ask the builder</span></a>
+        <a href={owner ? '#/review/' + slug : slug ? `#/applications/${slug}/review` : '#/review'} aria-label="Ask the builder" title="Ask the builder" className={cn(buttonVariants({ variant: 'outline' }), 'max-lg:w-8 max-lg:px-0')}><Sparkles/><span className="max-lg:hidden">Ask the builder</span></a>
         <Download href={(slug ? '/api/variants/' + slug : '/api') + '/export.pdf'} before={doc} aria-label="Download PDF" title="Download PDF" className={cn(buttonVariants(), 'max-sm:w-8 max-sm:px-0')}><span className="max-sm:hidden">Download PDF</span></Download>
         <More slug={slug} doc={doc} undo={undo} report={error => setNotice({ error })}/>
       </div>
@@ -158,7 +163,8 @@ function Workspace({ slug, doc }) {
           {/* Closed while the file is read or replaced, so nothing typed can undo that. */}
           <div inert={held || loading} className="min-h-0 flex-1 overflow-y-auto px-4 pt-6 pb-20 sm:px-6">
             {state === 'failed' && <div className="mb-5"><SaveFailed doc={doc} error={error}/></div>}
-            <Guide resume={resume} slug={slug} reveal={reveal} empty={nothing}/>
+            <Belongs owner={owner} master={!slug} prefs={prefs}/>
+            <Guide resume={resume} slug={slug} prefs={prefs} reveal={reveal} empty={nothing}/>
             <Form edit={edit}/>
           </div>
           {notice?.error ? <Notice error={notice.error} close={() => setNotice(null)}/>
@@ -170,9 +176,18 @@ function Workspace({ slug, doc }) {
   </main>
 }
 
+// Says which search profile a resume belongs to, or from the master, which profiles have their own.
+function Belongs({ owner, master, prefs }) {
+  if (owner) return <div className="mb-7 grid gap-4">
+    <p className="max-w-[68ch] text-sm text-muted-foreground wrap-anywhere">This is the resume of your search profile {quoted(owner.name)}. Its ranking, fit checks, skill insights and new applications use it. Your master resume is separate.</p>
+    <MasterChanged key={owner.id} profile={owner}/></div>
+  const own = master && prefs?.profiles.filter(p => p.resume)
+  return own?.length > 0 && <div className="mb-7 text-sm wrap-anywhere"><p className="text-muted-foreground">These search profiles use their own resume, so changes here do not reach them:</p>
+    <ul className="mt-1 flex flex-wrap gap-x-4 gap-y-1">{own.map(({ id, name, resume }) => <li key={id}><a className="link" href={'#/resume/' + resume}>{name}</a></li>)}</ul></div>
+}
+
 // Names the next missing part, or after a first import the step that follows. Nothing shows once both are done.
-function Guide({ resume, slug, reveal, empty }) {
-  const { data: prefs } = useResource(preferences)
+function Guide({ resume, slug, prefs, reveal, empty }) {
   const next = unfinished(resume)
   if (!next && (slug || !prefs || prefs.chosen)) return null
   return <Card as="section" aria-label="Next step" className="mb-7 flex flex-wrap items-center justify-between gap-x-5 gap-y-3 border-primary/35 bg-wash px-5 py-4">

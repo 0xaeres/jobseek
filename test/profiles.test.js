@@ -44,7 +44,7 @@ test('An old preferences file reads as one profile, and is kept once when first 
   const { file, backup } = store(t, old);
   const before = readFileSync(file, 'utf8');
   const { active, name, profiles, ...fields } = preferences();
-  assert.deepEqual(fields, old);
+  assert.deepEqual(fields, { ...old, focus: '' });
   assert.equal(name, 'Applied AI and backend');
   assert.deepEqual([active, profiles], ['main', [{ id: 'main', name }]]);
   assert.equal(readFileSync(file, 'utf8'), before);

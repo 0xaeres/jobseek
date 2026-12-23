@@ -3,6 +3,7 @@ import { Button } from './components/button'
 import { Card, CardContent } from './components/card'
 import { Input } from './components/input'
 import { Select } from './components/select'
+import { Textarea } from './components/textarea'
 import { chip, Problem } from './parts'
 import { savePreferences } from './state'
 import { companyName, companySlug } from './text'
@@ -43,13 +44,13 @@ export function PreferencesForm({ prefs, full, onSaved }) {
   async function save(event) {
     event.preventDefault()
     setState({ busy: true })
-    const { name, employerType, workplace, preferYC, preferRecentlyFunded, roles } = draft
+    const { name, employerType, workplace, preferYC, preferRecentlyFunded, roles, focus } = draft
     try {
       await savePreferences({ workplace, locations: split(draft.locations),
         // Shared by all profiles, so an untouched list must not undo a change made in another window.
         ...draft.excludedCompanies !== excluded && { excludedCompanies: split(draft.excludedCompanies).map(companySlug) },
         ...(prefs.chosen || employerType !== prefs.employerType) && { employerType },
-        ...full && { name, preferYC, preferRecentlyFunded, roles, roleFamilies: split(draft.roleFamilies) } }, prefs.active)
+        ...full && { name, preferYC, preferRecentlyFunded, roles, focus, roleFamilies: split(draft.roleFamilies) } }, prefs.active)
       setState({ saved: true })
       onSaved?.()
     } catch (error) { setState({ error: error.message }) }
@@ -69,6 +70,9 @@ export function PreferencesForm({ prefs, full, onSaved }) {
         <option value="any">Any</option><option value="remote">Remote</option><option value="hybrid">Hybrid</option><option value="onsite">On-site</option>
       </Select>
     </label>
+    {full && <label className="grid gap-1.5 text-sm font-medium">What to lead with
+      <Textarea rows={2} maxLength={500} value={draft.focus} onChange={set('focus')} placeholder="Retrieval quality and latency work."/>
+      <span className="text-xs font-normal text-muted-foreground">Fills the focus field of a new application, where you can change it. It does not affect ranking.</span></label>}
     <div className={full && 'grid gap-4 border-t pt-5'}>
       {full && <h3 className="font-semibold">Shared by all your search profiles</h3>}
       <Text label="Companies to leave out" value={draft.excludedCompanies} onChange={set('excludedCompanies')} placeholder="None" hint={'Separate with commas.' + (full ? '' : ' Shared by all your search profiles.')}/>

@@ -9,9 +9,9 @@ import { openDocument } from './document'
 import { Editor } from './editor'
 import { Insights } from './insights'
 import { Jobs } from './jobs'
-import { MasterReview, NewApplication } from './reviewing'
+import { NewApplication, ResumeReview } from './reviewing'
 import { Settings } from './settings'
-import { applications, navigate, refreshJobs, shortcutsOpen, start, useResource, useRoute } from './state'
+import { applications, navigate, ownerOf, preferences, refreshJobs, shortcutsOpen, start, useResource, useRoute, useStore } from './state'
 import { Today } from './today'
 import { cn } from './utils'
 
@@ -81,8 +81,9 @@ export function App() {
   const { view, detail, tab } = useRoute()
   const [menu, setMenu] = useState(false)
   const page = useRef(null)
-  const View = view === 'review' ? MasterReview : views[view]?.[2]
-  const current = view === 'review' ? 'resume' : view === 'resume' && detail ? 'applications' : view
+  const own = ownerOf(useStore(preferences).data, detail)
+  const View = view === 'review' ? ResumeReview : views[view]?.[2]
+  const current = view === 'review' ? 'resume' : view === 'resume' && detail && !own ? 'applications' : view
   useEffect(() => {
     const master = openDocument('')
     // An unreadable resume is not a missing one. The editor explains it.

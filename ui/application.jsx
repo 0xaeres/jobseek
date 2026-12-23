@@ -13,7 +13,7 @@ import { blocks } from './posting'
 import { Blocks } from './reader'
 import { Builder, Diff, Requirements } from './reviewing'
 import { end } from './review'
-import { applications, navigate } from './state'
+import { applications, navigate, ownerOf, preferences, useResource } from './state'
 import { and, count, httpsUrl, inDays } from './text'
 import { cn } from './utils'
 import { Writing } from './writing'
@@ -27,6 +27,9 @@ export function Application({ slug, tab }) {
   const [message, setMessage] = useState({})
   const [asking, setAsking] = useState(false)
   useEffect(() => { doc.load() }, [doc])
+  // The resume of a search profile is not an application, so an address that treats it as one leads to its editor.
+  const own = !!ownerOf(useResource(preferences).data, slug)
+  useEffect(() => { if (own) navigate((tab === 'review' ? 'review/' : 'resume/') + slug, true) }, [own, slug, tab])
   const app = { slug, ...meta }
   async function update(changes, text) {
     setMessage({})
@@ -40,6 +43,7 @@ export function Application({ slug, tab }) {
     navigate('applications', true)
   }
   const back = <a href="#/applications" className="link inline-flex items-center gap-1.5 text-sm"><ArrowLeft size={16}/>All applications</a>
+  if (own) return null
   if (missing) return <Page title="Application not found"><p className="mb-4 text-muted-foreground">It may have been deleted.</p>{back}</Page>
   if (!resume) return <Page title="Application">{problem ? <Problem retry={doc.load}>{problem}</Problem> : <Loading label="Loading the application" className="h-16"/>}</Page>
   const part = parts(meta, noContact)
