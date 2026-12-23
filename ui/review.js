@@ -141,7 +141,7 @@ async function write(key) {
       if (!generated.includes(name)) delete body[name]
       else if ((current.meta[name] ?? '') !== item.saved[name]) throw changed(name === 'letter' ? 'The cover letter' : 'The email')
     }
-    await api(path + '/documents', { ...body, resume: next, generated }, 'PUT')
+    await api(path + '/documents', { ...body, resume: next }, 'PUT')
   })
   end(key)
   return slug ? `applications/${slug}/resume` : 'resume'

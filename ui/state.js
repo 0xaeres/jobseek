@@ -10,11 +10,11 @@ export function createStore(value) {
 }
 export const useStore = store => useSyncExternalStore(store.subscribe, store.get)
 
-export async function api(path, body, method = 'POST', headers) {
+export async function api(path, body, method = 'POST', { headers, signal } = {}) {
   let response
   try {
     response = await fetch(path, body === undefined ? {} : {
-      method, headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body)
+      method, signal, headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body)
     })
   } catch {
     throw new Error('Jobseek is not responding. Check that it is still running, then try again.')

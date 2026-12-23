@@ -62,7 +62,7 @@ export function Import({ item, doc, first, replaces, done }) {
     setState({ busy: true })
     try {
       // The server refuses if another tab created a profile meanwhile.
-      await doc.write(() => api('/api/import-json', item.draft, 'POST', first && { 'if-none-match': '*' }), { replace: true })
+      await doc.write(() => api('/api/import-json', item.draft, 'POST', first ? { headers: { 'if-none-match': '*' } } : {}), { replace: true })
       cancelImport()
       done()
     } catch (error) { setState({ error: error.message }) }

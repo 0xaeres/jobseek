@@ -457,6 +457,26 @@ test('header actions, static assets and allowlist', async () => {
 
 const unloadWarns = () => page.evaluate(() => { const e = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented; });
 
+test('closing the page during a save keeps the newest text', async () => {
+  await open(fixture);
+  await expand('work.0');
+  await page.evaluate(() => {
+    const real = window.fetch;
+    window.puts = [];
+    window.fetch = (url, options = {}) => {
+      if (options.method !== 'PUT') return real(url, options);
+      window.puts.push({ keepalive: !!options.keepalive, signal: options.signal, body: options.body });
+      return options.keepalive ? Promise.resolve(new Response('{}')) : new Promise((_, reject) => options.signal?.addEventListener('abort', () => reject(options.signal.reason)));
+    };
+  });
+  await at('work.0.position').fill('First version');
+  await page.waitForFunction(() => window.puts.length === 1);
+  await at('work.0.position').fill('Second version');
+  const puts = await page.evaluate(() => { dispatchEvent(new Event('pagehide')); return window.puts.map(put => ({ keepalive: put.keepalive, aborted: !!put.signal?.aborted, body: put.body })); });
+  assert.deepEqual(puts.map(put => [put.keepalive, put.aborted]), [[false, true], [true, false]]);
+  assert.match(puts[1].body, /Second version/);
+});
+
 test('edit made inside the debounce window survives an immediate reload; unsaved/failed state warns', async () => {
   await open(fixture);
   await expand('work.0');

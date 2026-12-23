@@ -64,6 +64,8 @@ test('Rejected edit, Gmail blocking, confirmation and undo', t => temporary(t,as
   assert.throws(()=>gmailCompose(meta),/claim/);
   await assert.rejects(delivery({status:()=>({email:'me@example.org'})},variants,()=>Buffer.from('')).preview(slug),/claim/);
   variants.put(slug,resume,{...meta,confirmClaims:'outreach'});
+  assert.throws(()=>gmailCompose(variants.get(slug).meta),/claim/);
+  variants.put(slug,resume,{...meta,confirmClaims:meta.claims.filter(c=>c.document==='outreach')});
   assert.ok(gmailCompose(variants.get(slug).meta).url);
   variants.put(slug,resume,{outreach:outreach.replace('Redis','Kafka')});
   assert.throws(()=>gmailCompose(variants.get(slug).meta),/claim/);
@@ -273,16 +275,15 @@ test('Empty draft then hand-typed claim',t=>temporary(t,async dir=>{
   assert.throws(()=>gmailCompose(variants.get(slug).meta),/claim/);
 }));
 
-test('Legacy email blocks only after text changes',t=>temporary(t,async dir=>{
+test('A flagged email from an older version is blocked until its claim is confirmed',t=>temporary(t,async dir=>{
   mkdirSync(join(dir,'variants'));
   const outreach = 'Subject: Search\n\nI led 50 engineers.';
   writeFileSync(join(dir,'variants/legacy.json'),JSON.stringify({resume,meta:{outreach,recipient:'test@example.org'}}));
   variants.put('legacy',resume,{letter:'New letter'});
   const {meta} = variants.get('legacy');
-  assert.ok(meta.claims.some(c=>c.warning));
-  assert.ok(gmailCompose(meta).url);
-  variants.put('legacy',resume,{outreach:outreach+' Today.'});
-  assert.throws(()=>gmailCompose(variants.get('legacy').meta),/claim/);
+  assert.throws(()=>gmailCompose(meta),/claim/);
+  variants.put('legacy',resume,{confirmClaims:meta.claims});
+  assert.ok(gmailCompose(variants.get('legacy').meta).url);
 }));
 
 test('Accepted edit updates requirement quote',t=>temporary(t,async dir=>{
@@ -387,10 +388,11 @@ test('Second review: disguised claims flag and ordinary sentences pass',async()=
   for (const text of ['I migrated billing to Kafka.','I am the tech lead for payments at Acme.','I am excited to bring my Kubernetes expertise to Stripe.',
     'Would a chat about how I scaled Kubernetes at Google be useful?','Having scaled systems to 500 million requests, your team is a natural next step.',
     'As someone who has run Kubernetes in production, your platform team is a natural fit.','I built a payments API in Python at Acme.',
-    'I doubled throughput.','I mentored five junior engineers.','I have run Elasticsearch and Snowflake.','I spent last year working at\nGoogle on search.'])
+    'I doubled throughput.','I mentored five junior engineers.','I have run Elasticsearch and Snowflake.','I spent last year working at\nGoogle on search.',
+    'We scaled to 9 million users — can we chat?','Our team has reached 9 million users, could we talk?','Scaled Kafka to 9 million users, open to a chat?'])
     assert.ok(warned(text),text);
   for (const text of ['I helped the team migrate billing to Kafka.','I built a payments API in Go.','I am excited to work on payments at Stripe.',
-    'I saw that Stripe handles 500 million requests with 99.99% uptime.','Could we do a 15 minute call on Monday?','I would love a 15 minute call next week.'])
+    'I saw that Stripe handles 500 million requests with 99.99% uptime.','Could we do a 15 minute call on Monday?','Could we talk at 4 on Monday?','What do we need to prepare?','How has your team scaled to 9 million users?','I would love a 15 minute call next week.'])
     assert.ok(!warned(text),text);
   for (const text of ['No prior contact center experience required.','No unsolicited resumes from recruiters or contact from agencies.','Recruitment agencies: please do not contact us.'])
     assert.ok(!noContact(text),text);
@@ -456,7 +458,7 @@ test('Checking a draft flags claims that rest on an edit left out and writes not
   assert.equal(existsSync(join(dir,'variants')),false);
   const slug = variants.create({...draft,resume});
   const stored = read(dir,`variants/${slug}.json`);
-  variants.put(slug,resume,{confirmClaims:'letter'});
+  variants.put(slug,resume,{confirmClaims:variants.get(slug).meta.claims});
   assert.equal(variants.check({slug,resume,letter}).claims[0].warning,'');
   assert.match(variants.check({slug,resume,letter:letter+' I led 9 teams.'}).claims[1].warning,/9teams/);
   assert.notEqual(read(dir,`variants/${slug}.json`),stored);
@@ -469,4 +471,13 @@ test('A posting that forbids contact is named with the draft', () => withFake('r
   respond(dir,reply);
   assert.equal((await build({...input,jobText:jobText+' Please do not contact anyone directly.'})).noContact,true);
   assert.equal((await build(input)).noContact,false);
+}));
+
+test('An address is never cut out of a longer one', () => withFake('reply',async dir => {
+  const email = 'neil@example.org', emailSource = source;
+  respond(dir,{people:[{...person,name:'Jane Doe',email,emailSource}],facts:[]});
+  for (const page of ["Jane Doe — jane.o'neil@example.org",'Jane Doe — jane.o’neil@example.org','Jane Doe — joséneil@example.org'])
+    assert.equal((await research(query,async()=>page)).people[0].email,'',page);
+  for (const page of ['Jane Doe — neil@example.org','Jane Doe (neil@example.org)','Jane Doe: mailto:neil@example.org.'])
+    assert.equal((await research(query,async()=>page)).people[0].email,email,page);
 }));

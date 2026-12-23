@@ -58,7 +58,7 @@ function Steps({ app, doc, resume, update }) {
     const now = splitEmail(doc.get().meta.outreach)
     // Anything already written, before or during the wait, is replaced only by choice.
     if (now.subject.trim() || now.body.trim()) return { outreach }
-    doc.change({ outreach, generated: ['outreach'] })
+    doc.change({ outreach })
     return {}
   })
   const offered = !writing.running && writing.value?.outreach
@@ -113,7 +113,7 @@ function Steps({ app, doc, resume, update }) {
         {offered && <div role="status" className="rounded-md border p-3">
           <h3 className="font-medium">New draft</h3><p className="mt-1 text-muted-foreground">Your current email is unchanged.</p>
           <p className="mt-2 max-w-[68ch] whitespace-pre-wrap wrap-anywhere">{offered}</p>
-          <div className="mt-3 flex flex-wrap gap-2"><Button size="sm" onClick={() => { doc.change({ outreach: offered, generated: ['outreach'] }); forget('email:' + slug) }}>Replace my email</Button>
+          <div className="mt-3 flex flex-wrap gap-2"><Button size="sm" onClick={() => { doc.change({ outreach: offered }); forget('email:' + slug) }}>Replace my email</Button>
             <Button size="sm" variant="outline" onClick={() => forget('email:' + slug)}>Keep my email</Button></div>
         </div>}
         <EmailEditor value={outreach} onChange={outreach => { setCopied(''); doc.change({ outreach }) }} claims={claims.filter(claim => claim.document === 'outreach')} onConfirm={claim => doc.confirm(claim)}/>

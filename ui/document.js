@@ -18,6 +18,7 @@ function create(slug) {
   const target = slug ? path + '/documents' : path
   const store = createStore({ meta: {} })
   let pending = {}, stale = false, removed = false, version = 0, timer, chain = Promise.resolve()
+  let saving
   let past = [], future = [], typing = '', typedAt = 0
   const put = changes => store.set({ ...store.get(), ...changes })
   const dirty = () => Object.keys(pending).length > 0
@@ -42,9 +43,10 @@ function create(slug) {
     clearTimeout(timer)
     if (removed || !dirty() && !stale) return
     const sent = pending
+    saving = new AbortController()
     put({ state: 'saving' })
     try {
-      if (dirty()) await api(target, body(sent), 'PUT')
+      if (dirty()) await api(target, body(sent), 'PUT', saving)
       // Keep what was typed while this was on its way.
       pending = Object.fromEntries(Object.entries(pending).filter(([key, value]) => value !== sent[key]))
       stale = !!slug
@@ -139,7 +141,10 @@ function create(slug) {
       if (!dirty()) return
       const text = JSON.stringify(body(pending))
       // Browsers refuse a larger request from a closing page.
-      if (text.length < 60000) fetch(target, { method: 'PUT', keepalive: true, headers: { 'content-type': 'application/json' }, body: text })
+      if (text.length >= 60000) return
+      // This request holds everything the save on its way does, which must not arrive after it.
+      saving?.abort()
+      fetch(target, { method: 'PUT', keepalive: true, headers: { 'content-type': 'application/json' }, body: text })
     }
   }
   return doc
