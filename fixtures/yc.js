@@ -4,7 +4,7 @@ export const company = (slug, extra = {}) => ({ name: slug, slug, batch: 'Winter
 
 export const posting = (slug, extra = {}) => ({ title: 'Backend Engineer',
   url: `/companies/${slug}/jobs/abc-backend-engineer`, location: 'Bengaluru, KA, IN', type: 'Full-time',
-  minExperience: '3+ years', visa: 'US citizen/visa only', skills: ['Node.js'],
+  minExperience: '3+ years', visa: 'US citizen/visa only', skills: ['Node.js'], salaryRange: '',
   companyName: slug, companyBatchName: 'W21', ...extra });
 
 export const page = jobPostings => '<div data-page="' +

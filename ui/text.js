@@ -65,6 +65,9 @@ export const companyTypes = {
   balanced: ['No preference', 'Company size does not affect the ranking.']
 }
 
+// How published pay compares with the expected pay of the profile. "About" marks a comparison across currencies.
+export const payLabel = ({ place, about }) => ({ below: 'Below your range', in: 'In your range', above: 'Above your range', unknown: 'Pay not given' })[place] + (about ? ' (about)' : '')
+
 export function sentence(reason) {
   let match
   if ((match = /^Role matches (.+)/.exec(reason))) return `The role matches your ${match[1].replace(/\bai\b/i, 'AI')} focus.`
@@ -88,6 +91,8 @@ export function sentence(reason) {
     'Preferred location': 'It is in one of your preferred locations.',
     'Location unknown': 'The posting gives no location.',
     'Company size unknown': 'The company’s size is unknown, so it does not affect the ranking.',
+    'Pay below your range': 'The published pay is below your range.',
+    'Converted pay below your range': 'The published pay is about 10% or more below your range after conversion to your currency.',
     'Recently funded': 'The company announced funding recently.',
     'No direct role match': 'The title does not directly match the roles you want.',
     'Outside preferred roles': 'It is outside the roles you want.',

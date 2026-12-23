@@ -33,7 +33,7 @@ globalThis.fetch = async input => {
   if (url.endsWith('/hiring.json')) return Response.json([company('nimbus-ai')]);
   if (url.startsWith('https://www.ycombinator.com/')) {
     await sleep(Number(process.env.YC_DELAY ?? 0));
-    return new Response(page([posting('nimbus-ai', { title: 'Founding Backend Engineer' })]));
+    return new Response(page([posting('nimbus-ai', { title: 'Founding Backend Engineer', salaryRange: process.env.YC_PAY ?? '' })]));
   }
   const jobs = boards[url.split('/').at(-1)];
   if (!jobs) throw new Error('Blocked in tests: ' + url);

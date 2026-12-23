@@ -63,7 +63,7 @@ function NewProfile({ prefs, done }) {
     <RoleKinds autoFocus value={kinds} onChange={next => { setState({}); setKinds(next) }} ready={prefs.readyKinds} found={found}/>
     <Employers value={employerType} onChange={setEmployerType}/>
     <Text label="Name" maxLength={40} value={typed ?? suggest(kinds)} onChange={e => { setState({}); setTyped(e.target.value) }}/>
-    <p className="text-sm text-muted-foreground wrap-anywhere">Places and other settings are copied from “{prefs.name}”. You can change them in Settings.</p>
+    <p className="text-sm text-muted-foreground wrap-anywhere">Places, expected pay and other settings are copied from “{prefs.name}”. You can change them in Settings.</p>
     {state.error && <Problem>{state.error}</Problem>}
     <Button type="submit" disabled={state.busy} className="justify-self-start">{state.busy ? 'Creating…' : 'Create profile'}</Button>
   </form>

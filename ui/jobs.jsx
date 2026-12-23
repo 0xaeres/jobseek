@@ -12,7 +12,7 @@ import { Switcher, useCurrentRanking } from './profiles'
 import { Reader } from './reader'
 import { Startups } from './startups'
 import { applications, changeJob, navigate, preferences, refreshJobs, shortcutsOpen, showWaiting, useJobs, useResource, useStore } from './state'
-import { age, and, companyName, count, whereabouts } from './text'
+import { age, and, companyName, count, payLabel, whereabouts } from './text'
 import { cn } from './utils'
 
 const bands = { strong: 'Strong', possible: 'Possible', stretch: 'Stretch' }
@@ -51,7 +51,8 @@ function Activity({ state: { search, yc } }) {
 }
 
 const Row = memo(function Row({ job, selected, onOpen }) {
-  const labels = [job.focus === '' && 'General title', job.ycBatch && 'YC ' + job.ycBatch, job.funding && 'Funded ' + new Date(job.funding.date).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })].filter(Boolean)
+  // Most roles state no pay, so only the reader says so.
+  const labels = [job.focus === '' && 'General title', job.payFit && job.payFit.place !== 'unknown' && payLabel(job.payFit), job.ycBatch && 'YC ' + job.ycBatch, job.funding && 'Funded ' + new Date(job.funding.date).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })].filter(Boolean)
   const gone = job.status === 'closed' ? 'No longer listed' : job.status === 'unknown' ? 'May no longer be open' : ''
   return <div role="option" id={'job-' + job.id} aria-selected={selected} onClick={() => onOpen(job.id)}
     className={cn('lazy-row flex cursor-default gap-3 rounded-lg px-3 py-3', selected ? 'bg-wash' : 'hover:bg-muted')}>
@@ -64,7 +65,7 @@ const Row = memo(function Row({ job, selected, onOpen }) {
         <span className="min-w-0 flex-1 truncate"><span className="text-foreground">{companyName(job.company)}</span>, {whereabouts(job.location) || 'location not given'}</span>
         <span className="shrink-0 text-xs tabular-nums">{age(job.date)}</span>
       </div>
-      {(labels.length > 0 || gone || job.saved || job.applied) && <div className="mt-1.5 flex gap-3 overflow-hidden text-xs whitespace-nowrap text-muted-foreground">
+      {(labels.length > 0 || gone || job.saved || job.applied) && <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-xs whitespace-nowrap text-muted-foreground">
         {job.applied ? <span className="flex items-center gap-1 text-foreground"><CircleCheck size={14}/>Applied</span>
           : job.saved && <span className="flex items-center gap-1 text-foreground"><Bookmark size={14}/>Saved</span>}
         {gone && <span className="text-caution">{gone}</span>}

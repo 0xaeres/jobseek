@@ -8,17 +8,18 @@ A calm, dark desktop tool for focused half-hour sessions. Every screen answers o
 
 ## Structure
 
-One React root (`ui/app.jsx`) owns the window: a 224px rail with Today, Jobs, Applications, Resume and Skill insights, and Settings at the bottom. The rail becomes icons below 900px and a bottom bar below 640px. Views use hash routes. The app always opens Today. Without a profile it opens the first-run screen. Cmd or Ctrl+K opens the command menu.
+One React root (`ui/app.jsx`) owns the window: a 224px rail with Today, Jobs, Applications, Resume and Skill insights, and Settings at the bottom. The rail becomes icons below 900px and a bottom bar below 640px. Views use hash routes. The app always opens Today. Without a named master resume it opens the first-run screen. Cmd or Ctrl+K opens the command menu.
 
-- Jobs: a ranked list beside the reader, each scrolling alone. Below 900px they take turns. New roles wait behind a button, so rows never move under the pointer.
+- Jobs: a ranked list beside the reader, each scrolling alone. Below 900px they take turns. New roles wait behind a button, so rows never move under the pointer. General roles wait behind another, so the list holds what the profile asks for.
 - Applications: grouped by status, due follow-ups first. One application has a page with a route for each tab: Overview, Resume, Cover letter and Outreach. Each tab shows where its document stands. Outreach opens at its first unfinished step and closed steps say what they hold.
 - New application and Ask the builder: one review, a step at a time: your fit and the assistant's question, resume edits, letter, email, save. The bar with Next and Save stays in view and nothing is written before Save is used. A review is kept until it is saved, discarded or the app closes.
+- Search profile: the menu beside the title of Today, Jobs and Skill insights names the one on screen. Making one takes one short dialog. Its other settings are in Settings, where a choice explains itself in the text beside it, never in a tooltip.
 - Skill insights: grouped by what to do about each gap.
-- Resume: the editor beside the printed pages, each scrolling alone. Below 900px they take turns with a switch. A new profile starts with CV import instead (`ui/imports.jsx`).
+- Resume: the editor beside the printed pages, each scrolling alone. Below 900px they take turns with a switch. A new master starts with CV import instead (`ui/imports.jsx`).
 
 ## Who saves what
 
-Each file on disk has one store in `ui/document.js`: the master resume, and one per application. The editor, the application pages and the builder all change a file through its store, which saves one thing at a time, so none can overwrite another. Text is saved 300ms after the last key. A failed save keeps the text, says so on every page that shows the file, tries again every five seconds and warns before the window closes. An import or a review that replaces a file closes it to typing until the result is read.
+Each file on disk has one store in `ui/document.js`: the master resume, one per application and one per profile resume. The editor, the application pages and the builder all change a file through its store, which saves one thing at a time, so none can overwrite another. Text is saved 300ms after the last key. A failed save keeps the text, says so on every page that shows the file, tries again every five seconds and warns before the window closes. An import or a review that replaces a file closes it to typing until the result is read.
 
 A late reply never replaces text typed after the request. It is offered beside it.
 

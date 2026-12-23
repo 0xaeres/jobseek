@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { X } from 'lucide-react'
+import { currencies, fullPay, ratesDate, typedPay, unitOf } from '../lib/pay.js'
 import { suggestName } from '../lib/profiles.js'
 import { Button } from './components/button'
 import { Card, CardContent } from './components/card'
@@ -10,6 +11,7 @@ import { chip, Problem } from './parts'
 import { Split } from './split'
 import { api, jobs, savePreferences, useStore } from './state'
 import { addKinds, companyName, companySlug, companyTypes, hasKind, matchSummary } from './text'
+import { cn } from './utils'
 
 const split = text => text.split(',').map(s => s.trim()).filter(Boolean)
 
@@ -90,6 +92,28 @@ export function Text({ label, hint, ...props }) {
   </label>
 }
 
+const currencyNames = new Intl.DisplayNames('en', { type: 'currency' })
+const textOf = pay => {
+  const amount = value => value ? String(value / unitOf(pay.currency).size) : ''
+  return { currency: pay?.currency ?? 'INR', min: amount(pay?.min), max: amount(pay?.max) }
+}
+
+// `value` is the text as typed. A new currency keeps the digits, and the amount below shows what they now mean.
+function ExpectedPay({ value, onChange }) {
+  const id = useId(), { pay, error } = typedPay(value), unit = unitOf(value.currency).name
+  const amount = (key, label) => <div className="grid content-start gap-1.5 text-sm"><label htmlFor={`${id}-${key}`} className="font-medium">{label}</label>
+    <span className="flex items-center gap-2"><Input id={`${id}-${key}`} name={'pay-' + key} inputMode="decimal" autoComplete="off" maxLength={12} value={value[key]} aria-invalid={!!error}
+      aria-describedby={`${id}-${key}-unit ${id}-amount`} onChange={e => onChange({ ...value, [key]: e.target.value })}/><span id={`${id}-${key}-unit`} className="text-muted-foreground">{unit}</span></span></div>
+  return <fieldset className="grid min-w-0 gap-3">
+    <legend className="mb-2 text-sm font-medium">Expected pay a year</legend>
+    <Select aria-label="Currency" aria-describedby={id + '-amount'} value={value.currency} onChange={e => onChange({ ...value, currency: e.target.value })}>
+      {currencies.map(code => <option key={code} value={code}>{code}, {currencyNames.of(code)}</option>)}</Select>
+    <div className="grid grid-cols-2 gap-4">{amount('min', 'Minimum')}{amount('max', 'Maximum, optional')}</div>
+    <p id={id + '-amount'} className={cn('min-h-5 text-sm tabular-nums', error && 'text-destructive')}>{error ?? (pay ? fullPay(pay) : 'Not set, so pay does not affect the ranking.')}</p>
+    <p className="max-w-[68ch] text-xs text-muted-foreground">Published pay under this range lowers a role in the list. Pay in another currency is compared approximately, at rates of {ratesDate}. Your expected pay stays on this computer and is never sent to an assistant.</p>
+  </fieldset>
+}
+
 // `full` adds the fields that only Settings shows.
 export function PreferencesForm({ prefs, full, onSaved }) {
   const excluded = prefs.excludedCompanies.map(companyName).join(', ')
@@ -97,11 +121,20 @@ export function PreferencesForm({ prefs, full, onSaved }) {
   // Empty until edited, as is the name, so untouched kinds follow a split and a change made in another window.
   const [edited, setEdited] = useState()
   const kinds = edited ?? prefs.roleFamilies
+  const [editedPay, setEditedPay] = useState()
+  const payText = editedPay ?? textOf(prefs.pay)
   const found = useMatches(full ? kinds : [])
   const [state, setState] = useState({})
   const set = key => e => { setState({ changed: true }); setDraft({ ...draft, [key]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }) }
   async function save(event) {
     event.preventDefault()
+    const { pay, error } = typedPay(payText)
+    if (error) {
+      // The reason stands below the fields and describes them, so it is read out with the focus. The alert covers a field that already had it.
+      const wrong = !payText.min.trim() || typedPay({ ...payText, max: '' }).error ? 'pay-min' : 'pay-max'
+      event.currentTarget.elements[wrong].focus()
+      return setState({ changed: true, error: 'Nothing was saved. Correct your expected pay first.' })
+    }
     const roleFamilies = full && typedKinds(event.currentTarget, kinds, prefs.readyKinds)
     if (full && roleFamilies !== prefs.roleFamilies) setEdited(roleFamilies)
     setState({ busy: true })
@@ -110,10 +143,12 @@ export function PreferencesForm({ prefs, full, onSaved }) {
       await savePreferences({ workplace, locations: split(draft.locations),
         // Shared by all profiles, so an untouched list must not undo a change made in another window.
         ...draft.excludedCompanies !== excluded && { excludedCompanies: split(draft.excludedCompanies).map(companySlug) },
+        ...editedPay && { pay },
         ...(prefs.chosen || employerType !== prefs.employerType) && { employerType },
         ...full && { ...name !== undefined && { name }, preferYC, preferRecentlyFunded, roles, focus, ...roleFamilies !== prefs.roleFamilies && { roleFamilies } } }, prefs.active)
       // Kinds changed while this was saved stay in the form.
       setEdited(now => now === roleFamilies ? undefined : now)
+      setEditedPay(now => now === editedPay ? undefined : now)
       setDraft(now => now.name === name ? { ...now, name: undefined } : now)
       setState(now => now.changed ? now : { saved: true })
       onSaved?.()
@@ -124,6 +159,7 @@ export function PreferencesForm({ prefs, full, onSaved }) {
     {full && <div className="grid gap-4"><RoleKinds value={kinds} onChange={next => { setState({ changed: true }); setEdited(next) }} ready={prefs.readyKinds} found={found}/>
       <Split prefs={prefs} found={found} edited={!!(edited || state.changed || state.busy)}/></div>}
     <Employers value={draft.employerType} onChange={employerType => { setState({ changed: true }); setDraft({ ...draft, employerType }) }}/>
+    <ExpectedPay value={payText} onChange={next => { setState({ changed: true }); setEditedPay(next) }}/>
     {full && <div className="grid gap-1">
       <Check checked={draft.preferYC} onChange={set('preferYC')}>Prefer YC companies</Check>
       <Check checked={draft.preferRecentlyFunded} onChange={set('preferRecentlyFunded')}>Prefer companies funded in the last {prefs.fundingWindowDays} days</Check>
@@ -168,7 +204,7 @@ export function FirstVisit({ prefs }) {
   return <div className="mx-auto max-w-[640px] px-5 py-12 sm:px-8"><Card><CardContent className="sm:p-8"><form onSubmit={save} className="grid gap-6">
     <div>
       <h2 className="text-xl font-semibold tracking-tight">Before the first search</h2>
-      <p className="mt-2 text-muted-foreground">Jobseek lists roles of the kinds you choose. The other answers only change their order. You can change all of this later in Settings.</p>
+      <p className="mt-2 text-muted-foreground">Jobseek lists roles of the kinds you choose. The other answers only change their order. You can change all of this later in Settings, and set your expected pay there.</p>
     </div>
     <RoleKinds value={kinds} onChange={next => { setError(''); setKinds(next) }} ready={prefs.readyKinds} found={found}/>
     <Employers value={draft.employerType} onChange={employerType => { setError(''); setDraft({ ...draft, employerType }) }}/>
