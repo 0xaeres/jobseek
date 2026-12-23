@@ -22,8 +22,8 @@ const views = {
   insights: ['Skill insights', ChartNoAxesColumn, Insights], settings: ['Settings', Gear, Settings]
 }
 
-export const Logo = props => <svg viewBox="0 0 64 64" aria-hidden="true" {...props}><rect width="64" height="64" rx="15" fill="var(--accent)"/>
-  <g transform="translate(19 17)" fill="var(--on-accent)"><path d="M1 1h23v17a11 11 0 0 1-22 0h6a5 5 0 0 0 10 0V7H1z"/><path d="M1 10h12v4H1z"/></g></svg>
+export const Logo = props => <svg viewBox="0 0 64 64" aria-hidden="true" {...props}><rect x="1" y="1" width="62" height="62" rx="15" fill="var(--wash)" stroke="var(--accent)" strokeOpacity=".35" strokeWidth="2"/>
+  <g transform="translate(19 17)" fill="var(--accent)"><path d="M1 1h23v17a11 11 0 0 1-22 0h6a5 5 0 0 0 10 0V7H1z"/><path d="M1 10h12v4H1z"/></g></svg>
 
 function Rail({ current }) {
   return <div className="flex shrink-0 bg-rail max-sm:order-2 max-sm:h-15 max-sm:border-t sm:w-16 sm:flex-col sm:border-r sm:p-3 rail:w-56 rail:p-4">

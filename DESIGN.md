@@ -48,4 +48,4 @@ Changed words in a resume edit are struck through or underlined, so colour is ne
 
 ## App icon
 
-The J mark in dark ink on an emerald tile. `public/icon.svg` is the browser icon, `desktop/icon.icns` the installed app and `desktop/icon.png` the Dock icon of a development run.
+The J mark in emerald on a near-black tile. macOS lays a glass effect over flat icons, which washes out a pale tile or a dark mark. `public/icon.svg` is the browser icon, `desktop/icon.icns` the installed app and `desktop/icon.png` the Dock icon of a development run.
