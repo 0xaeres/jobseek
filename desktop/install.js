@@ -8,7 +8,7 @@ import { dataDir, seedData } from './data.js';
 
 export async function packageApp(dir, out, pack = packager) {
   const [build] = await pack({
-    dir, out, name: 'Jobseek', appVersion: '1.0.0', platform: 'darwin',
+    dir, out, name: 'Jobseek', appVersion: '1.0.0', platform: 'darwin', arch: 'arm64',
     icon: fileURLToPath(new URL('./icon.icns', import.meta.url)),
     asar: false, prune: true,
     ignore: /^\/(?!(desktop|lib|public|node_modules)(\/|$)|server\.js$|package\.json$)/

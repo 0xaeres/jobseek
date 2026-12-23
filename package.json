@@ -7,6 +7,7 @@
   "scripts": {
     "desktop": "npm run build && electron .",
     "desktop:install": "npm run build && node desktop/install.js",
+    "desktop:package": "sh desktop/package.sh",
     "start": "node server.js",
     "test": "node --test \"test/**/*.test.js\"",
     "build": "esbuild ui/studio.jsx --bundle --minify --jsx=automatic --external:/pdf.mjs --format=esm --outfile=public/studio.js && tailwindcss -i ui/theme.css -o public/theme.css --minify",

@@ -2,6 +2,9 @@ import fs from 'node:fs';
 import { homedir } from 'node:os';
 import { join, relative } from 'node:path';
 
+// A downloaded app carries its own PDF browser. Playwright reads this once, when it is first imported.
+if (fs.existsSync(new URL('../node_modules/playwright-core/.local-browsers', import.meta.url))) process.env.PLAYWRIGHT_BROWSERS_PATH = '0';
+
 export const dataDir = process.env.JOBSEEK_DATA || join(homedir(), 'Library/Application Support/Jobseek');
 
 export function seedData(source, target) {

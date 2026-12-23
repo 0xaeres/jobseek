@@ -1,0 +1,31 @@
+name: Mac app
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# One build at a time, so an older commit never replaces a newer download.
+concurrency: mac-app
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run desktop:package
+      - name: Publish the download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "build-$GITHUB_RUN_NUMBER" dist/Jobseek-mac-arm64.dmg
+          --target "$GITHUB_SHA" --title "Jobseek build $GITHUB_RUN_NUMBER" --generate-notes --latest

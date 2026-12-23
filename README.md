@@ -1,5 +1,13 @@
 # Jobseek
 
+## Download for Mac
+
+[Download the latest build](https://github.com/0xaeres/jobseek/releases/latest/download/Jobseek-mac-arm64.dmg) for a Mac with Apple silicon, open it and drag Jobseek to Applications. The app is not signed by an Apple developer account, so macOS blocks the first launch. Open **System Settings**, then **Privacy & Security**, and choose **Open Anyway**. Drafting needs a signed-in Claude Code or Codex CLI.
+
+Every push to `main` publishes a new build. `npm run desktop:package` makes the same file locally.
+
+## Run from source
+
 Run locally with Node 24. Install dependencies and the PDF browser once.
 
 ```sh
@@ -15,9 +23,9 @@ Open [Jobseek](http://127.0.0.1:3000). Run `npm test` to test this app independe
 ## Your first application
 
 1. Select **Import CV** or drop a PDF or DOCX (up to 10 MB) on the first screen. The browser extracts text locally. Review the text and choose a signed-in provider before selecting **Build resume**. Check the preview against your original before choosing **Create profile**. PDFs must be unlocked, have selectable text and contain at most 20 pages. Scans need OCR first. Multi-column layouts and embedded links may need correction. Choose **Start from scratch** for manual entry without AI. Your profile is the contact section of the master resume. Open **Personal details** in **Resume** to edit it. The menu beside **Download PDF** holds **Import CV**, **Import from text**, **Upload JSON**, **Download JSON** and **New copy**.
-2. Choose **Ask the builder** to revise text in existing sections. Add employers, dates, contact details and new entries manually. Use **New copy** for a blank file or a copy. Select a row to edit its fields. Enter adds a bullet, and Alt with the arrow keys moves a bullet or an entry. Cmd or Ctrl+Z undoes any change. The pages beside the editor break exactly where the PDF does. All documents use one A4 format. Change the appearance in the side rail or in **Settings**.
+2. Choose **Ask the builder** to revise text in existing sections. Add employers, dates, contact details and new entries manually. Use **New copy** for a blank file or a copy. Select a row to edit its fields. Enter adds a bullet, and Alt with the arrow keys moves a bullet or an entry. Cmd or Ctrl+Z undoes any change. The pages beside the editor break exactly where the PDF does. All documents use one A4 format.
 3. Choose **Tailor application** on a role in **Jobs**, or **New application** and paste a public job URL or the description. Pasted text takes precedence when a page is blocked or rendered by JavaScript. Link extraction uses the first 16,000 characters. A new application always starts from the master resume.
-4. Review the draft on one page: each requirement with its resume evidence or a gap, one question, the resume edits, the letter and the email. Choose **Keep** or **Leave out** for each edit. Edits with new figures or terms start left out. Leaving one out checks the letter and email again and marks sentences that relied on it. Answer the question and choose **Revise** for a fresh proposal. Each draft or revision calls the chosen CLI once. These checks compare text and cannot establish truth.
+4. Review the draft a step at a time: each requirement with its resume evidence or a gap and one question, then the resume edits, the letter and the email. Choose **Keep** or **Leave out** for each edit. Edits with new figures or terms start left out. Leaving one out checks the letter and email again and marks sentences that relied on it. Answer the question and choose **Revise** for a fresh proposal. Each draft or revision calls the chosen CLI once. These checks compare text and cannot establish truth.
 5. Choose **Save application**. Nothing is saved before that. An unsaved draft stays until you save it, discard it or close the app. The application page has an overview with a checklist, the resume copy, the cover letter and outreach. In the letter and email, rewrite a marked sentence or choose **I can support this**. Editing that sentence marks it again.
 
 ## Open a prefilled Gmail message
