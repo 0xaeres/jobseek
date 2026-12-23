@@ -42,7 +42,11 @@ test('First visit asks for a preference inline, saves it and then searches', asy
 test('Search lists ranked roles with names, bands and counts, filters them and reads one safely', async t => {
   const { page, base } = await workspace(t, browser);
   await openJobs(page, base);
-  await list(page).getByText('Sarvam AI').first().waitFor();
+  // When YC answers before the boards, the roles of the boards wait behind a button.
+  const board = list(page).getByText('Sarvam AI').first(), waiting = page.getByRole('button', { name: /^Show \d+ new roles?$/ });
+  await board.or(waiting).first().waitFor();
+  if (await waiting.count()) await waiting.click();
+  await board.waitFor();
   assert.equal(await list(page).getByText('Sales Engineer').count(), 0);
   assert.match(await rows(page).first().innerText(), /(Strong|Possible|Stretch) \d+/);
   await page.getByRole('searchbox', { name: 'Filter roles' }).fill('sarvam platform');
