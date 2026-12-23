@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { withFake } from '../fixtures/fake-helper.js';
 import { reviewDraft } from '../lib/impact.js';
 import { build } from '../lib/builder.js';
-import { delivery, gmailCompose, writeOutreach, noContact } from '../lib/outreach.js';
+import { delivery, gmailCompose, humanStyle, writeOutreach, noContact } from '../lib/outreach.js';
 import * as variants from '../lib/variants.js';
 
 const quote = 'Built search with Go.';
@@ -322,6 +322,7 @@ test('Chosen finding reaches writer and supports company only',t=>temporary(t,as
   respond(dir,{outreach:fact+' Supported 500 users at scale.'});
   const {claims} = await writeOutreach(variants.get(slug),'claude');
   assert.match(read(dir,'prompt'),/Open with the chosen finding/);
+  assert.ok(read(dir,'prompt').includes(humanStyle));
   assert.ok(read(dir,'prompt').includes(fact));
   assert.equal(claims[0].path,'findings.1');
   assert.ok(claims[1].warning);
@@ -334,6 +335,7 @@ test('Private gaps and oldest answer eviction',()=>withFake('reply',async dir=>{
   assert.deepEqual(result.answers,answers.slice(1));
   assert.doesNotMatch(read(dir,'prompt'),/oldest|acknowledge gaps|"claims"/);
   assert.match(read(dir,'prompt'),/Never volunteer a gap, shortfall or apology/);
+  assert.ok(read(dir,'prompt').includes(humanStyle));
 }));
 
 test('Research rejects HTTPS downgrade before fetching HTTP',async t=>{

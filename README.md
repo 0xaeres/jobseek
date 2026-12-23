@@ -73,7 +73,7 @@ Apply through the specified channel. When direct contact is welcome, pick one re
 
 A [University of Houston research summary](https://www.bauer.uh.edu/news/2021/being-direct/) reports an 8.9% relative increase in hiring probability associated with direct messaging in an online labor market. This study does not establish an advantage for cold emails to AI founders in India. [Ashby's hiring data](https://www.ashbyhq.com/talent-trends-report/reports/inbound) shows direct applications accounted for 43–52% of hires across its study period. Treat outreach as a supplement. Track interviews from comparable applications with and without a message to evaluate it for your own search.
 
-The builder uses [YC's guidance on showing technologies in context](https://www.ycombinator.com/blog/advice-for-job-seekers-on-resumes-and-standing-out) and [MIT's guidance on tailored cover letters](https://capd.mit.edu/resources/how-to-write-an-effective-cover-letter/). The word limits are editorial choices for this app.
+The builder uses [YC's guidance on showing technologies in context](https://www.ycombinator.com/blog/advice-for-job-seekers-on-resumes-and-standing-out) and [MIT's guidance on tailored cover letters](https://capd.mit.edu/resources/how-to-write-an-effective-cover-letter/). Its rules against stock AI phrasing in resume edits, letters and emails are condensed from [No AI Slop](https://github.com/petergyang/no-ai-slop). The word limits are editorial choices for this app.
 
 ## How to review a resume
 
