@@ -253,6 +253,15 @@ export async function createProfile(input) {
   await choose(api(about('/api/search-profiles'), input))
   refreshJobs(true)
 }
+// Gives kinds of role a profile of their own. The profile stays open, and its stored roles are enough for its new list.
+export async function splitProfile(profile, parts) {
+  let data
+  try { data = await api(`/api/search-profiles/${profile}/split`, parts) }
+  catch (error) { if (error.status === 409) preferences.load(); throw error }
+  if (profile !== here()) return preferences.load()
+  preferences.put(data)
+  if (jobs.get().rows) loadJobs(true).catch(() => { /* Jobs explains a list it cannot load */ })
+}
 // Every profile says which resume it uses. Without one of its own that is the master.
 export const profileOf = (prefs, id = prefs?.active) => prefs?.profiles.find(p => p.id === id)
 export const ownerOf = (prefs, slug) => slug ? prefs?.profiles.find(p => p.resume === slug) : undefined

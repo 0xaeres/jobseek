@@ -32,7 +32,7 @@ const order = ['review', 'preferences', 'followUp', 'offer', 'claims', 'letter',
 export function today({ draft, prefs, apps = [], roles = [] }, now = new Date()) {
   const steps = []
   if (draft) steps.push({ key: 'review', kind: 'review', title: `Finish your application${draft.company ? ` to ${draft.company}` : ''}`, why: 'The draft is ready but not saved. Closing Jobseek would lose it.', action: 'Continue review', href: 'applications/new', about: draft.title })
-  if (prefs && !prefs.chosen) steps.push({ key: 'preferences', kind: 'preferences', title: 'Say what you are looking for', why: 'One question, then Jobseek reads the job boards and ranks roles against your resume.', action: 'Choose preferences', href: 'jobs' })
+  if (prefs && !prefs.chosen) steps.push({ key: 'preferences', kind: 'preferences', title: 'Say what you are looking for', why: 'Two questions, then Jobseek reads the job boards and ranks roles against your resume.', action: 'Choose preferences', href: 'jobs' })
   for (const app of apps) {
     const step = applicationStep(app, now)
     if (!step.resting) steps.push({ key: app.slug, about: app.title, ...step })

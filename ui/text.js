@@ -39,6 +39,32 @@ export function whereabouts(location = '') {
 export const and = items => new Intl.ListFormat('en-GB').format(items)
 export const count = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`
 
+const same = (one, other) => one.toLowerCase() === other.toLowerCase()
+export const hasKind = (kinds, name) => kinds.some(kind => same(kind, name))
+// Kinds of role with the ones typed by hand added. A ready-made kind keeps its own spelling.
+export function addKinds(kinds, text, ready) {
+  for (const typed of text.split(',').map(s => s.trim()).filter(Boolean))
+    if (!hasKind(kinds, typed)) kinds = [...kinds, ready.find(name => same(name, typed)) ?? typed]
+  return kinds
+}
+
+// What the roles already read say about the chosen kinds. A kind no board was read for is named, because its count says little.
+export function matchSummary({ count: n, kinds }) {
+  const unread = kinds.filter(kind => !kind.searched).map(({ kind }) => kind)
+  return [n > 0 && `${count(n, 'role')} already read ${n === 1 ? 'matches' : 'match'}.`,
+    unread.length > 0 && `Boards have not been searched for ${and(unread)} yet. That happens after you save${n ? ', so more may turn up' : ''}.`,
+    ...kinds.filter(kind => kind.searched && !kind.count).map(({ kind, close }) => `No posting in the list names “${kind}”${close ? `, but ${close} is close` : ''}.`)
+  ].filter(Boolean).join(' ')
+}
+
+// What each company type is called, and what it means for the work.
+export const companyTypes = {
+  startup: ['Startup', 'Small and early, often under 100 people. Broad work and fast decisions, with more risk. Pay may include equity.'],
+  'scale-up': ['Scale-up', 'The product works and the company is growing fast, often 100 to 1,000 people. More structure, still changing quickly.'],
+  multinational: ['Large company or MNC', 'An established company, often in many countries (a multinational). Clearer levels, steadier pay and benefits, slower change.'],
+  balanced: ['No preference', 'Company size does not affect the ranking.']
+}
+
 export function sentence(reason) {
   let match
   if ((match = /^Role matches (.+)/.exec(reason))) return `The role matches your ${match[1].replace(/\bai\b/i, 'AI')} focus.`
@@ -52,12 +78,16 @@ export function sentence(reason) {
   }
   if ((match = /^([\d.]+) years of work history for (\d+) years requested/.exec(reason))) return `You have ${match[1]} years of work history. It asks for ${match[2]}.`
   if ((match = /^Seniority inferred from title: (.+)/.exec(reason))) return `The title suggests a ${match[1].toLowerCase()} level. The posting gives no years.`
-  if ((match = /^Employer type: (.+)/.exec(reason))) return `The employer is a ${match[1]}.`
+  if ((match = /^(Preferred|Other) company type: (.+)/.exec(reason))) {
+    const [name] = companyTypes[match[2]]
+    return `It is a ${name[0].toLowerCase() + name.slice(1)}, ${match[1] === 'Other' ? 'not ' : ''}the type you prefer.`
+  }
   if ((match = /^YC (.+)/.exec(reason))) return `It is a Y Combinator company, batch ${match[1]}.`
   return {
     'Verify India eligibility': 'Check that it accepts applicants in India.',
     'Preferred location': 'It is in one of your preferred locations.',
     'Location unknown': 'The posting gives no location.',
+    'Company size unknown': 'The company’s size is unknown, so it does not affect the ranking.',
     'Recently funded': 'The company announced funding recently.',
     'No direct role match': 'The title does not directly match the roles you want.',
     'Outside preferred roles': 'It is outside the roles you want.',

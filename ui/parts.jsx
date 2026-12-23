@@ -99,20 +99,20 @@ export function Segments({ label, options, value, onChange, className }) {
       {text}{n !== undefined && <> <span className="font-normal tabular-nums">{n}</span></>}</Button>)}</div>
 }
 
-// Asks before something that cannot be undone. `run` may fail; the reason stays in the dialog.
-export function Ask({ open, onClose, title, action, run, children }) {
+// Asks before something that cannot be undone, or that changes a lot at once. `run` may fail; the reason stays in the dialog.
+export function Ask({ open, onClose, title, action, variant = 'destructive', disabled, run, children }) {
   const [state, setState] = useState({})
   async function go() {
     setState({ busy: true })
     try { await run(); setState({}); onClose() }
     catch (error) { setState({ error: error.message }) }
   }
-  return <Dialog open={open} onOpenChange={next => { if (!next && !state.busy) { setState({}); onClose() } }} title={title} className="w-[min(460px,calc(100vw-24px))] p-6">
+  return <Dialog open={open} onOpenChange={next => { if (!next && !state.busy) { setState({}); onClose() } }} title={title} className="w-[min(460px,calc(100vw-24px))] overflow-y-auto p-6">
     <div className="text-muted-foreground">{children}</div>
     {state.error && <div className="mt-4"><Problem>{state.error}</Problem></div>}
     <div className="mt-6 flex flex-wrap gap-2">
       <Button variant="outline" disabled={state.busy} onClick={onClose}>Cancel</Button>
-      <Button variant="destructive" disabled={state.busy} onClick={go}>{action}</Button>
+      <Button variant={variant} disabled={state.busy || disabled} onClick={go}>{action}</Button>
     </div>
   </Dialog>
 }

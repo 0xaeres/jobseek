@@ -1,26 +1,82 @@
-import { useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
+import { X } from 'lucide-react'
+import { suggestName } from '../lib/profiles.js'
 import { Button } from './components/button'
 import { Card, CardContent } from './components/card'
 import { Input } from './components/input'
 import { Select } from './components/select'
 import { Textarea } from './components/textarea'
 import { chip, Problem } from './parts'
-import { savePreferences } from './state'
-import { companyName, companySlug } from './text'
+import { Split } from './split'
+import { api, jobs, savePreferences, useStore } from './state'
+import { addKinds, companyName, companySlug, companyTypes, hasKind, matchSummary } from './text'
 
-export const employers = { startup: 'Startups', 'scale-up': 'Scale-ups', multinational: 'Large companies', balanced: 'No preference' }
-export const split = text => text.split(',').map(s => s.trim()).filter(Boolean)
+const split = text => text.split(',').map(s => s.trim()).filter(Boolean)
 
 export function Employers({ value, onChange }) {
-  return <fieldset>
+  const id = useId()
+  return <fieldset className="min-w-0">
     <legend className="mb-2 text-sm font-medium">Where do you want to work?</legend>
-    <div className="flex flex-wrap gap-2">
-      {Object.entries(employers).map(([key, label]) =>
-        <label key={key} className={chip}>
-          <input type="radio" name="employer" value={key} checked={value === key} onChange={() => onChange(key)}/>{label}
+    <div className="grid gap-2">
+      {Object.entries(companyTypes).map(([key, [label, help]]) =>
+        <label key={key} className="flex items-start gap-2.5 rounded-md border border-input bg-background px-3 py-2.5 text-sm transition-colors hover:bg-raised has-checked:border-primary has-checked:bg-wash">
+          <input type="radio" name="employer" value={key} checked={value === key} onChange={() => onChange(key)} className="mt-1 shrink-0"
+            aria-labelledby={`${id}-${key}`} aria-describedby={`${id}-${key}-help`}/>
+          <span className="min-w-0"><span id={`${id}-${key}`} className="block font-medium">{label}</span>
+            <span id={`${id}-${key}-help`} className="block max-w-[68ch] text-muted-foreground">{help}</span></span>
         </label>)}
     </div>
   </fieldset>
+}
+
+// Counts the roles already read that match, a moment after the last change. A reply for other kinds is dropped.
+export function useMatches(kinds) {
+  const [found, setFound] = useState({})
+  // A finished search and each batch of YC companies can change the answer.
+  const { search, yc } = useStore(jobs)
+  const key = JSON.stringify(kinds)
+  useEffect(() => {
+    if (!kinds.length) return
+    let current = true
+    const timer = setTimeout(() => api('/api/matches', { roleFamilies: kinds })
+      .then(data => ({ ...data, text: matchSummary(data) }), () => ({ text: 'Matching roles could not be counted. You can still save.' }))
+      .then(next => { if (current) setFound({ key, ...next }) }), 250)
+    return () => { current = false; clearTimeout(timer) }
+  }, [key, search.running, yc.running, yc.read])
+  return !kinds.length ? { text: 'Choose at least one kind of role.' } : found.key === key ? found : { waiting: true }
+}
+
+// Ready-made kinds as chips, and a field for others. `value` keeps the spelling of the kinds it came with.
+export function RoleKinds({ value, onChange, ready, found, autoFocus }) {
+  const field = useRef(null), id = useId()
+  const own = value.filter(kind => !hasKind(ready, kind))
+  function add() {
+    const next = addKinds(value, field.current.value, ready)
+    field.current.value = ''
+    if (next !== value) onChange(next)
+  }
+  return <fieldset className="grid min-w-0 grid-cols-1 gap-3">
+    <legend className="mb-2 text-sm font-medium">Kinds of role</legend>
+    <div className="flex flex-wrap gap-2">
+      {ready.map((name, i) => <label key={name} className={chip}>
+        <input type="checkbox" autoFocus={autoFocus && i === 0} checked={hasKind(value, name)}
+          onChange={e => onChange(e.target.checked ? addKinds(value, name, ready) : value.filter(kind => !hasKind([name], kind)))}/>{name}</label>)}
+      {own.map(kind => <span key={kind} title={kind} className="flex h-9 max-w-full items-center gap-1 rounded-md border border-primary bg-wash pr-1.5 pl-3 text-sm font-medium">
+        <span className="min-w-0 truncate">{kind}</span>
+        <Button variant="ghost" size="icon-xs" aria-label={`Remove ${kind}`} title={`Remove ${kind}`} onClick={() => { onChange(value.filter(k => k !== kind)); field.current.focus() }}><X/></Button></span>)}
+    </div>
+    <div className="grid gap-1.5 text-sm"><label htmlFor={id}>Add your own</label>
+      <span className="flex gap-2"><Input ref={field} id={id} name="ownKind" maxLength={100} placeholder="robotics" onKeyDown={e => { if (e.key === 'Enter' && field.current.value.trim()) { e.preventDefault(); add() } }}/>
+        <Button variant="outline" onClick={add}>Add kind</Button></span></div>
+    <div className="min-h-10 text-sm text-muted-foreground wrap-anywhere"><p role="status">{found.text}</p>
+      {found.waiting && <p aria-hidden="true">Counting the roles already read…</p>}</div>
+  </fieldset>
+}
+// Text still in the field when the form is saved counts too.
+export function typedKinds(form, kinds, ready) {
+  const field = form.elements.ownKind, next = addKinds(kinds, field.value, ready)
+  field.value = ''
+  return next
 }
 
 export function Check({ children, ...props }) {
@@ -37,12 +93,17 @@ export function Text({ label, hint, ...props }) {
 // `full` adds the fields that only Settings shows.
 export function PreferencesForm({ prefs, full, onSaved }) {
   const excluded = prefs.excludedCompanies.map(companyName).join(', ')
-  const [draft, setDraft] = useState({ ...prefs, locations: prefs.locations.join(', '),
-    roleFamilies: prefs.roleFamilies.join(', '), excludedCompanies: excluded })
+  const [draft, setDraft] = useState({ ...prefs, name: undefined, locations: prefs.locations.join(', '), excludedCompanies: excluded })
+  // Empty until edited, as is the name, so untouched kinds follow a split and a change made in another window.
+  const [edited, setEdited] = useState()
+  const kinds = edited ?? prefs.roleFamilies
+  const found = useMatches(full ? kinds : [])
   const [state, setState] = useState({})
-  const set = key => e => { setState({}); setDraft({ ...draft, [key]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }) }
+  const set = key => e => { setState({ changed: true }); setDraft({ ...draft, [key]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }) }
   async function save(event) {
     event.preventDefault()
+    const roleFamilies = full && typedKinds(event.currentTarget, kinds, prefs.readyKinds)
+    if (full && roleFamilies !== prefs.roleFamilies) setEdited(roleFamilies)
     setState({ busy: true })
     const { name, employerType, workplace, preferYC, preferRecentlyFunded, roles, focus } = draft
     try {
@@ -50,19 +111,23 @@ export function PreferencesForm({ prefs, full, onSaved }) {
         // Shared by all profiles, so an untouched list must not undo a change made in another window.
         ...draft.excludedCompanies !== excluded && { excludedCompanies: split(draft.excludedCompanies).map(companySlug) },
         ...(prefs.chosen || employerType !== prefs.employerType) && { employerType },
-        ...full && { name, preferYC, preferRecentlyFunded, roles, focus, roleFamilies: split(draft.roleFamilies) } }, prefs.active)
-      setState({ saved: true })
+        ...full && { ...name !== undefined && { name }, preferYC, preferRecentlyFunded, roles, focus, ...roleFamilies !== prefs.roleFamilies && { roleFamilies } } }, prefs.active)
+      // Kinds changed while this was saved stay in the form.
+      setEdited(now => now === roleFamilies ? undefined : now)
+      setDraft(now => now.name === name ? { ...now, name: undefined } : now)
+      setState(now => now.changed ? now : { saved: true })
       onSaved?.()
-    } catch (error) { setState({ error: error.message }) }
+    } catch (error) { setState({ error: error.message, changed: true }) }
   }
   return <form onSubmit={save} className="grid gap-5">
-    {full && <Text label="Profile name" value={draft.name} onChange={set('name')} required maxLength={40}/>}
-    <Employers value={draft.employerType} onChange={employerType => { setState({}); setDraft({ ...draft, employerType }) }}/>
+    {full && <Text label="Profile name" value={draft.name ?? prefs.name} onChange={set('name')} required maxLength={40}/>}
+    {full && <div className="grid gap-4"><RoleKinds value={kinds} onChange={next => { setState({ changed: true }); setEdited(next) }} ready={prefs.readyKinds} found={found}/>
+      <Split prefs={prefs} found={found} edited={!!(edited || state.changed || state.busy)}/></div>}
+    <Employers value={draft.employerType} onChange={employerType => { setState({ changed: true }); setDraft({ ...draft, employerType }) }}/>
     {full && <div className="grid gap-1">
       <Check checked={draft.preferYC} onChange={set('preferYC')}>Prefer YC companies</Check>
       <Check checked={draft.preferRecentlyFunded} onChange={set('preferRecentlyFunded')}>Prefer companies funded in the last {prefs.fundingWindowDays} days</Check>
     </div>}
-    {full && <Text label="Kinds of role" value={draft.roleFamilies} onChange={set('roleFamilies')} required hint="Separate with commas. Only matching roles are kept."/>}
     {full && <Text label="Preferred title terms" value={draft.roles} onChange={set('roles')} maxLength={300} placeholder="platform, retrieval" hint="These raise a role in the ranking. Leave blank for none."/>}
     <Text label="Locations" value={draft.locations} onChange={set('locations')} hint="Separate with commas."/>
     <label className="grid gap-1.5 text-sm font-medium">Workplace
@@ -87,17 +152,25 @@ export function PreferencesForm({ prefs, full, onSaved }) {
 
 export function FirstVisit({ prefs }) {
   const [draft, setDraft] = useState({ employerType: '', preferYC: prefs.preferYC, preferRecentlyFunded: prefs.preferRecentlyFunded })
+  const [kinds, setKinds] = useState(prefs.roleFamilies)
+  const found = useMatches(kinds)
   const [error, setError] = useState('')
   async function save(event) {
     event.preventDefault()
-    if (!draft.employerType) return setError('Choose one of the four options. No preference is fine.')
-    try { await savePreferences(draft, prefs.active) } catch (err) { setError(err.message) }
+    const roleFamilies = typedKinds(event.currentTarget, kinds, prefs.readyKinds)
+    setKinds(roleFamilies)
+    if (!roleFamilies.length) return setError('Choose at least one kind of role.')
+    if (!draft.employerType) return setError('Choose one of the four company types. No preference is fine.')
+    // The profile is named after its kinds, unless it was already given another name in Settings.
+    const name = prefs.name === suggestName(prefs.roleFamilies) ? suggestName(roleFamilies) : prefs.name
+    try { await savePreferences({ ...draft, name, roleFamilies }, prefs.active) } catch (err) { setError(err.message) }
   }
   return <div className="mx-auto max-w-[640px] px-5 py-12 sm:px-8"><Card><CardContent className="sm:p-8"><form onSubmit={save} className="grid gap-6">
     <div>
       <h2 className="text-xl font-semibold tracking-tight">Before the first search</h2>
-      <p className="mt-2 text-muted-foreground">This changes how roles are ranked. Nothing is hidden, and you can change it at any time.</p>
+      <p className="mt-2 text-muted-foreground">Jobseek lists roles of the kinds you choose. The other answers only change their order. You can change all of this later in Settings.</p>
     </div>
+    <RoleKinds value={kinds} onChange={next => { setError(''); setKinds(next) }} ready={prefs.readyKinds} found={found}/>
     <Employers value={draft.employerType} onChange={employerType => { setError(''); setDraft({ ...draft, employerType }) }}/>
     <div className="grid gap-1">
       <Check checked={draft.preferYC} onChange={e => setDraft({ ...draft, preferYC: e.target.checked })}>Prefer YC companies</Check>

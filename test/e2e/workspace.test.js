@@ -27,7 +27,7 @@ test('First visit asks for a preference inline, saves it and then searches', asy
   assert.equal(await page.getByRole('dialog').count(), 0);
   await page.getByRole('button', { name: 'Save and find roles' }).click();
   await page.getByRole('alert').getByText(/Choose one/).waitFor();
-  await page.getByLabel('Startups', { exact: true }).check();
+  await page.getByRole('radio', { name: 'Startup', exact: true }).check();
   await page.getByLabel('Prefer YC companies').uncheck();
   await page.getByRole('button', { name: 'Save and find roles' }).click();
   await rows(page).first().waitFor();
@@ -448,7 +448,7 @@ test('Today names one next step, and it moves on as the work does', async t => {
   const next = page.getByRole('region', { name: 'Next step' });
   await page.goto(base);
   await next.getByRole('link', { name: 'Choose preferences' }).click();
-  await page.getByLabel('Startups', { exact: true }).check();
+  await page.getByRole('radio', { name: 'Startup', exact: true }).check();
   await page.getByRole('button', { name: 'Save and find roles' }).click();
   await rows(page).first().waitFor();
   await page.getByRole('link', { name: 'Today' }).click();

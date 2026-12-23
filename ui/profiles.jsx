@@ -1,21 +1,23 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Check, ChevronDown, Plus } from 'lucide-react'
 import { Button, buttonVariants } from './components/button'
+import { Dialog } from './components/dialog'
 import { Popover, PopoverContent, PopoverTrigger } from './components/popover'
 import { openDocument } from './document'
 import { Ask, Problem } from './parts'
-import { split, Text } from './preferences'
+import { MOST, suggestName } from '../lib/profiles.js'
+import { Employers, RoleKinds, Text, typedKinds, useMatches } from './preferences'
 import { changeResume, createProfile, deleteProfile, jobs, loadJobs, navigate, openProfile, preferences, profileOf, useStore } from './state'
 import { and } from './text'
 import { cn } from './utils'
-
-const MOST = 8
 
 // Shows the search profile on screen, opens another and makes a new one. Before the first search there is nothing to switch.
 export function Switcher({ className }) {
   const { data: prefs } = useStore(preferences)
   const [open, setOpen] = useState(false)
+  const [making, setMaking] = useState(false)
   const [state, setState] = useState({})
+  const trigger = useRef(null)
   if (!prefs?.chosen) return null
   const toggle = next => { setOpen(next); setState({}) }
   async function choose(id) {
@@ -24,38 +26,44 @@ export function Switcher({ className }) {
     try { await openProfile(id); toggle(false) }
     catch (error) { setState({ error: error.message }) }
   }
-  return <Popover open={open} onOpenChange={toggle}>
-    <PopoverTrigger render={<Button variant="outline" title={prefs.name} className={cn('max-w-full min-w-0 shrink justify-between sm:max-w-72', className)}/>}>
+  return <><Popover open={open} onOpenChange={toggle}>
+    <PopoverTrigger ref={trigger} render={<Button variant="outline" title={prefs.name} className={cn('max-w-full min-w-0 shrink justify-between sm:max-w-72', className)}/>}>
       <span className="sr-only">Search profile: </span><span className="truncate">{prefs.name}</span><ChevronDown className="text-muted-foreground"/></PopoverTrigger>
-    <PopoverContent title={state.making ? 'New search profile' : 'Search profiles'} align="start" className="w-80">
-      {state.making ? <NewProfile from={prefs.name} done={() => toggle(false)}/> : <>
-        <ul className="-mx-2 grid gap-0.5">{prefs.profiles.map(({ id, name }) => <li key={id} className="min-w-0">
-          <Button variant="ghost" disabled={state.busy} aria-current={id === prefs.active ? 'true' : undefined} title={name} onClick={() => choose(id)}
-            className="w-full justify-start px-2 font-normal aria-current:font-medium aria-current:text-primary">
-            <Check className={cn(id !== prefs.active && 'invisible')}/><span className="truncate">{name}</span></Button></li>)}</ul>
-        {state.error && <div className="mt-2"><Problem>{state.error}</Problem></div>}
-        <div className="-mx-4 mt-2 border-t px-2 pt-2">{prefs.profiles.length < MOST
-          ? <Button variant="ghost" disabled={state.busy} className="w-full justify-start px-2" onClick={() => setState({ making: true })}><Plus/>New profile</Button>
-          : <p className="px-2 pt-1 text-sm text-muted-foreground">You have {MOST} profiles, the most Jobseek keeps. Delete one in <a className="link" href="#/settings">Settings</a> to add another.</p>}</div>
-      </>}
+    <PopoverContent title="Search profiles" align="start" className="w-80">
+      <ul className="-mx-2 grid gap-0.5">{prefs.profiles.map(({ id, name }) => <li key={id} className="min-w-0">
+        <Button variant="ghost" disabled={state.busy} aria-current={id === prefs.active ? 'true' : undefined} title={name} onClick={() => choose(id)}
+          className="w-full justify-start px-2 font-normal aria-current:font-medium aria-current:text-primary">
+          <Check className={cn(id !== prefs.active && 'invisible')}/><span className="truncate">{name}</span></Button></li>)}</ul>
+      {state.error && <div className="mt-2"><Problem>{state.error}</Problem></div>}
+      <div className="-mx-4 mt-2 border-t px-2 pt-2">{prefs.profiles.length < MOST
+        ? <Button variant="ghost" disabled={state.busy} className="w-full justify-start px-2" onClick={() => { toggle(false); setMaking(true) }}><Plus/>New profile</Button>
+        : <p className="px-2 pt-1 text-sm text-muted-foreground">You have {MOST} profiles, the most Jobseek keeps. Delete one in <a className="link" href="#/settings">Settings</a> to add another.</p>}</div>
     </PopoverContent>
   </Popover>
+  <Dialog open={making} onOpenChange={setMaking} finalFocus={trigger} title="New search profile" className="top-[5vh] max-h-[90vh] overflow-y-auto p-5 sm:p-6"><NewProfile prefs={prefs} done={() => setMaking(false)}/></Dialog></>
 }
 
-function NewProfile({ from, done }) {
-  const [name, setName] = useState('')
-  const [kinds, setKinds] = useState('')
+function NewProfile({ prefs, done }) {
+  const [kinds, setKinds] = useState([])
+  const [employerType, setEmployerType] = useState(prefs.employerType)
+  const [typed, setTyped] = useState()
   const [state, setState] = useState({})
+  const found = useMatches(kinds)
+  const suggest = kinds => suggestName(kinds, prefs.profiles.map(p => p.name))
   async function create(event) {
     event.preventDefault()
+    const roleFamilies = typedKinds(event.currentTarget, kinds, prefs.readyKinds)
+    setKinds(roleFamilies)
+    if (!roleFamilies.length) return setState({ error: 'Choose at least one kind of role.' })
     setState({ busy: true })
-    try { await createProfile({ name, roleFamilies: split(kinds) }); done() }
+    try { await createProfile({ name: typed?.trim() ? typed : suggest(roleFamilies), roleFamilies, employerType }); done() }
     catch (error) { setState({ error: error.message }) }
   }
-  return <form onSubmit={create} className="grid gap-4">
-    <Text label="Name" autoFocus required maxLength={40} value={name} onChange={e => setName(e.target.value)} placeholder="Backend"/>
-    <Text label="Kinds of role" required value={kinds} onChange={e => setKinds(e.target.value)} placeholder="backend, platform" hint="Separate with commas."/>
-    <p className="text-sm text-muted-foreground wrap-anywhere">Places and other settings are copied from “{from}”. You can change them in Settings.</p>
+  return <form onSubmit={create} className="mt-4 grid grid-cols-1 gap-6">
+    <RoleKinds autoFocus value={kinds} onChange={next => { setState({}); setKinds(next) }} ready={prefs.readyKinds} found={found}/>
+    <Employers value={employerType} onChange={setEmployerType}/>
+    <Text label="Name" maxLength={40} value={typed ?? suggest(kinds)} onChange={e => { setState({}); setTyped(e.target.value) }}/>
+    <p className="text-sm text-muted-foreground wrap-anywhere">Places and other settings are copied from “{prefs.name}”. You can change them in Settings.</p>
     {state.error && <Problem>{state.error}</Problem>}
     <Button type="submit" disabled={state.busy} className="justify-self-start">{state.busy ? 'Creating…' : 'Create profile'}</Button>
   </form>

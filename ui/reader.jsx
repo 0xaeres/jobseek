@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, Bookmark, BookmarkCheck, CalendarDays, Check, ExternalLink as Out, Laptop, MapPin, Sparkles, TriangleAlert, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Bookmark, BookmarkCheck, CalendarDays, Check, ExternalLink as Out, Info, Laptop, MapPin, Sparkles, TriangleAlert, X } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Button, buttonVariants } from './components/button'
 import { Card, CardContent, CardHeader, CardTitle } from './components/card'
@@ -104,9 +104,9 @@ export function Reader({ id, job, started, onSave, onDismiss }) {
 function against(text) {
   const [, have, asked] = /^([\d.]+) years of work history for (\d+) years/.exec(text) ?? []
   const [, skills] = /^Matching skills: (.+)/.exec(text) ?? []
-  return /^(Verify|No |Outside|Location unknown)/.test(text) || Number(have) < Number(asked) || !!skills && skills.split(', ').every(skill => skill.endsWith(' (skills list)'))
+  return /^(Verify|No |Outside|Other company type|Location unknown)/.test(text) || Number(have) < Number(asked) || !!skills && skills.split(', ').every(skill => skill.endsWith(' (skills list)'))
 }
-const Reason = ({ text }) => against(text) ? <TriangleAlert size={16} className="mt-0.5 shrink-0 text-caution"/> : <Check size={16} className="mt-0.5 shrink-0 text-good"/>
+const Reason = ({ text }) => text === 'Company size unknown' ? <Info size={16} className="mt-0.5 shrink-0 text-muted-foreground"/> : against(text) ? <TriangleAlert size={16} className="mt-0.5 shrink-0 text-caution"/> : <Check size={16} className="mt-0.5 shrink-0 text-good"/>
 
 // Every string is rendered as a text node.
 export const Blocks = ({ posting }) => posting.map((block, i) => block.type === 'heading' ? <h3 key={i} className="mt-7 mb-2 text-lg font-semibold first:mt-0">{block.text}</h3>

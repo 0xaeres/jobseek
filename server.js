@@ -4,7 +4,7 @@ import { delivery, gmailCompose, noContact, writeOutreach } from './lib/outreach
 import { research } from './lib/research.js';
 import { build } from './lib/builder.js';
 import { assessListing, getListing, listings, updateListing } from './lib/listings.js';
-import { checkResume, contentHash, createProfile, deleteProfile, linkedSlugs, makeResume, openProfile, preferences, resumeOf, savePreferences, search, storedJobs, unlinkResume, withResumes } from './lib/jobs.js';
+import { checkResume, contentHash, createProfile, deleteProfile, linkedSlugs, makeResume, openProfile, preferences, resumeOf, matches, savePreferences, search, splitProfile, storedJobs, unlinkResume, withResumes } from './lib/jobs.js';
 import { runDiscovery, leads } from './lib/discover.js';
 import { renderLetter } from './lib/render.js';
 import { createServer } from 'node:http';
@@ -98,12 +98,14 @@ const server = createServer(async (req, res) => {
     if (pathname === '/api/preferences' && req.method === 'GET') return settings(res, preferences(profile));
     if (pathname === '/api/preferences' && req.method === 'PUT') return settings(res, savePreferences(await body(req), profile));
     if (pathname === '/api/search-profiles' && req.method === 'POST') return settings(res, createProfile(await body(req), profile), 201);
-    const own = /^\/api\/search-profiles\/([\w-]+)(?:\/(open|resume))?$/.exec(pathname);
+    const own = /^\/api\/search-profiles\/([\w-]+)(?:\/(open|resume|split))?$/.exec(pathname);
     if (own?.[2] === 'open' && req.method === 'POST') return settings(res, openProfile(own[1]));
+    if (own?.[2] === 'split' && req.method === 'POST') return settings(res, splitProfile(own[1], await body(req)));
     if (own?.[2] === 'resume' && req.method === 'POST') return settings(res, makeResume(own[1]));
     if (own?.[2] === 'resume' && req.method === 'PUT') return settings(res, checkResume(own[1], (await body(req))?.changed));
     if (own?.[2] === 'resume' && req.method === 'DELETE') return settings(res, unlinkResume(own[1]));
     if (own && !own[2] && req.method === 'DELETE') return settings(res, deleteProfile(own[1]));
+    if (pathname === '/api/matches' && req.method === 'POST') return json(res, 200, matches(await body(req)));
     if (pathname === '/api/jobs' && req.method === 'POST') return json(res, 200, await search(await body(req), resumeOf(profile), profile));
     // A posting's address finds its role whichever profile it belongs to.
     if (pathname === '/api/jobs' && req.method === 'GET' && searchParams.has('url'))
