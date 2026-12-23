@@ -7,6 +7,7 @@ import { Popover, PopoverContent, PopoverTrigger } from './components/popover'
 import { Select } from './components/select'
 import { Loading, MatchBadge, Monogram, Notice, Offline, Problem, Segments, Skeleton, Tabs } from './parts'
 import { FirstVisit, PreferencesForm } from './preferences'
+import { Switcher } from './profiles'
 import { Reader } from './reader'
 import { Startups } from './startups'
 import { applications, changeJob, navigate, preferences, refreshJobs, shortcutsOpen, showWaiting, useJobs, useResource, useStore } from './state'
@@ -19,15 +20,16 @@ export function Jobs({ detail }) {
   const { prefs, error, state } = useJobs()
   const startups = detail === 'startups'
   return <main className="flex h-full flex-col">
-    <header className="flex h-16 shrink-0 items-center gap-5 border-b px-4 sm:px-6">
+    <header className="flex min-h-16 shrink-0 items-center gap-x-5 gap-y-3 border-b px-4 max-sm:flex-wrap max-sm:py-3.5 sm:px-6">
       <h1 className="text-xl font-semibold tracking-tight">Jobs</h1>
+      <Switcher className="max-sm:order-last max-sm:w-full"/>
       <Tabs label="Jobs" items={[['jobs', 'Roles', !startups], ['jobs/startups', 'Find startups', startups]]}/>
       {prefs?.chosen && <Activity state={state}/>}
     </header>
-    {startups ? <Startups/>
+    {startups ? <Startups profile={prefs?.active}/>
       : error && !prefs ? <div className="p-6"><Problem retry={preferences.load}>{error}</Problem></div>
       : !prefs ? <div className="w-full max-w-[380px] p-4"><Loading label="Loading roles" className="h-14"/></div>
-      : prefs.chosen ? <Roles prefs={prefs} state={state} selected={detail}/>
+      : prefs.chosen ? <Roles key={prefs.active} prefs={prefs} state={state} selected={detail}/>
       : <div className="overflow-y-auto"><FirstVisit prefs={prefs}/></div>}
   </main>
 }
@@ -96,7 +98,7 @@ function Roles({ prefs, state, selected }) {
       return words.every(word => line.includes(word))
     })
   }, [present, text])
-  const groups = { all: matching, saved: matching.filter(j => j.saved), applied: matching.filter(j => j.applied) }
+  const groups = { all: matching.filter(j => j.inProfile), saved: matching.filter(j => j.saved), applied: matching.filter(j => j.applied) }
   const inGroup = groups[show]
   const visible = useMemo(() => band === 'any' ? inGroup : inGroup.filter(j => j.band === band), [matching, show, band])
   const id = selected || visible[0]?.id
@@ -106,20 +108,24 @@ function Roles({ prefs, state, selected }) {
   const toggle = async job => {
     try { await changeJob(job.id, { saved: !job.saved }) } catch (error) { setUndo({ error: error.message }) }
   }
+  // Another profile was opened while a change was being saved, so its list is left alone.
+  const elsewhere = () => preferences.get().data?.active !== prefs.active
   const dismiss = async job => {
     const at = visible.findIndex(j => j.id === job.id)
     const next = visible[at + 1] ?? visible[at - 1]
     try {
       await changeJob(job.id, { dismissed: true })
       setUndo({ job })
+      if (elsewhere()) return
       navigate(next && matchMedia('(min-width: 56.25rem)').matches ? 'jobs/' + next.id : 'jobs', true)
     } catch (error) { setUndo({ error: error.message }) }
   }
   const restore = async () => {
     try {
       await changeJob(undo.job.id, { dismissed: false })
-      navigate('jobs/' + undo.job.id, true)
       setUndo(null)
+      if (elsewhere()) return
+      navigate('jobs/' + undo.job.id, true)
       list.current?.focus()
     } catch (error) { setUndo({ error: error.message }) }
   }
@@ -158,7 +164,8 @@ function Roles({ prefs, state, selected }) {
   }, [])
 
   const loading = !rows && !search.error
-  const empty = rows?.length === 0 && search.running
+  const none = show === 'all' && !present.some(j => j.inProfile)
+  const empty = rows && none && search.running
   return <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] rail:grid-cols-[minmax(320px,400px)_minmax(0,1fr)]">
     <section aria-label="Role list" className={cn('relative flex min-h-0 flex-col rail:border-r', selected && 'max-rail:hidden')}>
       <div className="grid shrink-0 gap-3 border-b px-4 py-4">
@@ -186,7 +193,7 @@ function Roles({ prefs, state, selected }) {
             <Skeleton className="h-3.5 w-4/5"/><Skeleton className="h-3 w-1/2"/></div>)
             : visible.map(job => <Row key={job.id} job={job} selected={job.id === id} onOpen={open}/>)}
         </div>
-        {!loading && !empty && visible.length === 0 && !(search.error && !rows) && <Empty rows={present} show={show} clear={() => { setText(''); setBand('any'); setShow('all') }}/>}
+        {!loading && !empty && visible.length === 0 && !(search.error && !rows) && <Empty none={none} show={show} clear={() => { setText(''); setBand('any'); setShow('all') }}/>}
         {waiting && <Button className="absolute bottom-4 left-1/2 -translate-x-1/2 shadow-float" onClick={() => { showWaiting(); list.current.scrollTop = 0 }}>
           Show {count(waiting.added, 'new role')}</Button>}
       </div>
@@ -218,9 +225,9 @@ function Notices({ state: { search }, hasRows }) {
   </>
 }
 
-function Empty({ rows, show, clear }) {
+function Empty({ none, show, clear }) {
   return <div className="absolute inset-x-0 top-8 grid justify-items-start gap-3 px-6">
-    {rows.length === 0 ? <><p className="font-medium">No matching roles yet</p>
+    {none ? <><p className="font-medium">No matching roles yet</p>
       <p className="text-muted-foreground">Add job boards or widen the kinds of role you want in <a className="link" href="#/settings">Settings</a>. You can also <a className="link" href="#/jobs/startups">look for startups</a>.</p></>
       : <><p className="font-medium">{show === 'saved' ? 'No saved roles here' : show === 'applied' ? 'No applied roles here' : 'No role matches these filters'}</p>
         <p className="text-muted-foreground">{show === 'saved' ? 'Press s on a role to keep it here.' : show === 'applied' ? 'Roles appear here when you mark their application as applied.' : 'Try fewer words or any strength.'}</p>

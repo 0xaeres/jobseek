@@ -318,7 +318,7 @@ test('Hourly refresh is off until switched on, runs only then, and never moves t
   const { page, base } = await workspace(t, browser);
   await page.clock.install();
   let searches = 0;
-  page.on('request', request => { if (request.method() === 'POST' && request.url().endsWith('/api/jobs')) searches++; });
+  page.on('request', request => { if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/jobs') searches++; });
   await openJobs(page, base);
   assert.equal(searches, 1);
   await page.clock.fastForward(2 * 3600000);
@@ -332,7 +332,7 @@ test('Hourly refresh is off until switched on, runs only then, and never moves t
   assert.equal(await hourly.isChecked(), true);
   await openJobs(page, base);
   const shown = await rows(page).allTextContents(), title = await heading(page).innerText(), before = searches;
-  await page.route('**/api/jobs', async route => {
+  await page.route('**/api/jobs?*', async route => {
     if (route.request().method() !== 'GET') return route.continue();
     const list = await (await route.fetch()).json();
     await route.fulfill({ json: [{ ...list[0], id: 'f'.repeat(64), title: 'Brand New Role' }, ...list] });
@@ -346,7 +346,7 @@ test('Hourly refresh is off until switched on, runs only then, and never moves t
 
 test('Locations read once, and the search finds both spellings', async t => {
   const { page, base } = await workspace(t, browser);
-  await page.route('**/api/jobs', async route => {
+  await page.route('**/api/jobs?*', async route => {
     if (route.request().method() !== 'GET') return route.continue();
     const list = await (await route.fetch()).json();
     if (list.length) list[0].location = 'Bengaluru, KA, India / Bengaluru, Karnataka, India';

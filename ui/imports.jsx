@@ -51,7 +51,7 @@ export function useCVFile() {
   return [field, () => input.current.click()]
 }
 
-// `first` is a new profile. `replaces` means the master resume already holds something.
+// `first` means there is no master resume yet. `replaces` means the master resume already holds something.
 export function Import({ item, doc, first, replaces, done }) {
   const provider = useProvider()
   const task = useTask('import:' + item.id)
@@ -62,7 +62,7 @@ export function Import({ item, doc, first, replaces, done }) {
   async function save() {
     setState({ busy: true })
     try {
-      // The server refuses if another tab created a profile meanwhile.
+      // The server refuses if another tab created a resume meanwhile.
       await doc.write(() => api('/api/import-json', item.draft, 'POST', first ? { headers: { 'if-none-match': '*' } } : {}), { replace: true })
       cancelImport()
       done()
@@ -72,7 +72,7 @@ export function Import({ item, doc, first, replaces, done }) {
     <p className="max-w-[68ch] text-muted-foreground">Compare it with your original. {first && !replaces ? 'Nothing is saved yet.' : 'Saving replaces your current master resume. Saved applications keep their own copies.'}</p>
     <iframe srcDoc={item.html} sandbox="" title="Imported resume preview" className="mt-5 h-[60dvh] w-full rounded-xl border bg-(--sheet)"/>
     {state.error && <div className="mt-4"><Problem>{state.error}</Problem></div>}
-    <div className="mt-5 flex flex-wrap gap-2"><Button disabled={state.busy} onClick={save}>{state.busy ? 'Saving…' : first ? 'Create profile' : 'Replace master resume'}</Button>
+    <div className="mt-5 flex flex-wrap gap-2"><Button disabled={state.busy} onClick={save}>{state.busy ? 'Saving…' : first ? 'Save master resume' : 'Replace master resume'}</Button>
       <Button variant="outline" disabled={state.busy} onClick={() => { forget('import:' + item.id); put({ draft: null }) }}>Back to the text</Button>{cancel}</div>
   </Page>
   if (item.reading) return <Page title={title}><p className="mb-4 text-muted-foreground">Reading {item.name}…</p><Loading label={'Reading ' + item.name} rows={3}/><div className="mt-5">{cancel}</div></Page>
@@ -108,14 +108,14 @@ export function FirstRun({ doc, done }) {
   return <main className="mx-auto w-full max-w-[640px] px-5 py-[max(2rem,9vh)] sm:px-8">
     <ol aria-label="Getting started" className="mb-10 flex flex-wrap gap-x-6 gap-y-2 text-sm">{['Add your CV', 'Say what you want', 'Get ranked roles'].map((text, i) => <li key={text} aria-current={i ? undefined : 'step'} className={'flex items-center gap-2 ' + (i ? 'text-muted-foreground' : 'font-medium')}>
       <span className={'grid size-6 place-items-center rounded-full text-xs font-semibold ' + (i ? 'bg-raised' : 'bg-primary text-primary-foreground')}>{i + 1}</span>{text}</li>)}</ol>
-    <h1 className="text-2xl font-semibold tracking-tight">{manual ? 'Create your profile' : 'Start with your CV'}</h1>
+    <h1 className="text-2xl font-semibold tracking-tight">{manual ? 'Your personal details' : 'Start with your CV'}</h1>
     {manual ? <form onSubmit={create} className="mt-2 grid gap-4">
       <p className="mb-2 text-muted-foreground">Your name is enough for now. You can add the rest later.</p>
       {details.map(([key, label, complete, type]) => <label key={key} className="grid gap-1.5 text-sm font-medium">{label}
         <Input className="font-normal" type={type} autoComplete={complete} required={key === 'name'} pattern={key === 'name' ? '.*\\S.*' : undefined}
           value={draft[key] ?? ''} onChange={e => setDraft({ ...draft, [key]: e.target.value })}/></label>)}
       {state.error && <Problem>{state.error}</Problem>}
-      <div className="mt-2 flex flex-wrap gap-2"><Button type="submit" disabled={state.busy}>{state.busy ? 'Creating…' : 'Create profile'}</Button>
+      <div className="mt-2 flex flex-wrap gap-2"><Button type="submit" disabled={state.busy}>{state.busy ? 'Saving…' : 'Save personal details'}</Button>
         <Button variant="outline" onClick={() => setManual(false)}>Back to CV import</Button></div>
     </form> : <>
       <p className="mt-2 text-muted-foreground">Jobseek turns it into your master resume. Every application starts from that, and roles are ranked against it.</p>

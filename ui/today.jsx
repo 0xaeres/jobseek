@@ -5,6 +5,7 @@ import { Card, CardContent, CardTitle } from './components/card'
 import { Badge } from './components/badge'
 import { Loading, MatchBadge, Monogram, Page, Problem } from './parts'
 import { today } from './next'
+import { Switcher } from './profiles'
 import { useReview } from './review'
 import { applications, useJobs, useResource } from './state'
 import { companyName, whereabouts } from './text'
@@ -19,10 +20,10 @@ export function Today() {
   // The search is quick to start and slow to finish. Stored roles are enough to decide.
   const ready = prefs && apps && (!prefs.chosen || state.rows || state.search.error)
   if (problem) return <Page title="Today"><Problem retry={() => location.reload()}>{problem}</Problem></Page>
-  if (!ready) return <Page title="Today"><Loading label="Working out your next step" rows={3} className="h-28"/></Page>
+  if (!ready) return <Page title="Today" actions={<Switcher/>}><Loading label="Working out your next step" rows={3} className="h-28"/></Page>
   const { steps: [first, ...rest], best } = today({ draft: item?.proposal && item, prefs, apps, roles: state.rows ?? [] })
   const searching = state.search.running && !state.rows?.length
-  return <Page title="Today">
+  return <Page title="Today" actions={<Switcher/>}>
     {first && !(searching && first.kind === 'search') ? <Hero step={first}/> : <Card><CardContent className="flex items-start gap-4">
       <CircleCheck size={24} className="shrink-0 text-good"/>
       <div><CardTitle>{searching ? 'Reading the job boards' : 'Nothing needs you right now'}</CardTitle><p className="mt-1 text-muted-foreground">{searching ? 'Your first roles appear here in about a minute.' : 'Jobseek shows the next step here when a follow-up is due or a new role fits.'}</p></div>

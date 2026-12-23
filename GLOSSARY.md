@@ -1,0 +1,10 @@
+# Glossary
+
+- **Search profile**: one kind of job search, with its own role kinds, places, employer preference, expected pay and optional resume. In the interface: "search profile", or its name. Avoid: persona, track.
+- **Personal details**: the contact section of the master resume. Avoid: "your profile".
+- **Master resume**: the one complete resume.
+- **Profile resume**: a copy of the master resume linked to one search profile.
+- **Focused role**: its title, or the duties in its posting, name one of the profile's role kinds or preferred title terms.
+- **General role**: an engineering title where neither does.
+- **Expected pay**: a yearly range in one currency.
+- **Published pay**: what a posting states.

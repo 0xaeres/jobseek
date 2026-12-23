@@ -1,10 +1,11 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ChartNoAxesColumn } from 'lucide-react'
 import { Badge } from './components/badge'
 import { Card } from './components/card'
 import { Button, buttonVariants } from './components/button'
 import { Empty, Loading, Page, Problem, TaskStatus } from './parts'
-import { api, insights, providers, run, useProvider, useResource, useTask } from './state'
+import { Switcher } from './profiles'
+import { about, api, insights, preferences, providers, run, useProvider, useResource, useStore, useTask } from './state'
 import { companyName, count, day } from './text'
 
 const groups = [
@@ -14,24 +15,30 @@ const groups = [
 ]
 
 export function Insights() {
-  const { data, error } = useResource(insights)
-  const [chosen, setChosen] = useState([])
+  const { data: prefs, error: unread } = useResource(preferences)
+  const profile = prefs?.active
+  const { data, error = !prefs && unread } = useStore(insights)
+  useEffect(() => { if (profile) insights.load() }, [profile])
+  // Chosen skills and a plan belong to the profile whose roles they came from.
+  const [picked, setPicked] = useState({})
+  const chosen = picked[profile] ?? []
+  const setChosen = skills => setPicked({ ...picked, [profile]: skills })
   const provider = useProvider()
-  const task = useTask('plan')
-  const plan = provider => run('plan', provider, provider => api('/api/insights', { provider, skills: chosen }))
-  if (!data) return <Page title="Skill insights">{error ? <Problem retry={insights.load}>{error}</Problem> : <Loading label="Loading skill insights" className="h-16"/>}</Page>
+  const task = useTask('plan:' + profile)
+  const plan = provider => run('plan:' + profile, provider, provider => api(about('/api/insights', profile), { provider, skills: chosen }))
+  if (!data) return <Page title="Skill insights" actions={<Switcher/>}>{error ? <Problem retry={prefs ? insights.load : preferences.load}>{error}</Problem> : <Loading label="Loading skill insights" className="h-16"/>}</Page>
   const { enough, sample } = data
   // One or two employers are not a pattern worth acting on.
   const skills = data.skills.filter(s => s.companies >= 3)
   if (!enough) {
     const missing = [Math.max(0, 20 - sample.roles) && count(20 - sample.roles, 'more matching role'),
       Math.max(0, 5 - sample.companies) && count(5 - sample.companies, 'more company', 'more companies')].filter(Boolean)
-    return <Page title="Skill insights"><Empty icon={ChartNoAxesColumn} title="Not enough roles to compare yet" action={<a href="#/jobs" className={buttonVariants()}>Find more roles in Jobs</a>}>
+    return <Page title="Skill insights" actions={<Switcher/>}><Empty icon={ChartNoAxesColumn} title="Not enough roles to compare yet" action={<a href="#/jobs" className={buttonVariants()}>Find more roles in Jobs</a>}>
       Jobseek needs {missing.join(' from ')} before it can say what the market asks for. It has {count(sample.roles, 'role')} from {count(sample.companies, 'company', 'companies')} now.</Empty></Page>
   }
   const shown = skills.filter(s => s.support === 'shown')
   const toggle = skill => setChosen(chosen.includes(skill) ? chosen.filter(s => s !== skill) : [...chosen, skill])
-  return <Page title="Skill insights" help={<>Choose up to three gaps to close, then plan how. Based on {count(sample.roles, 'role')} at {count(sample.companies, 'company', 'companies')}{sample.date && `, last read ${day(sample.date)}`}. Each company counts equally.</>}>
+  return <Page title="Skill insights" actions={<Switcher/>} help={<>Choose up to three gaps to close, then plan how. Based on {count(sample.roles, 'role')} at {count(sample.companies, 'company', 'companies')}{sample.date && `, last read ${day(sample.date)}`}. Each company counts equally.</>}>
     {error && <div className="mb-6"><Problem retry={insights.load}>{error}</Problem></div>}
     <div className="grid gap-10">
       {groups.map(([kind, title, help]) => <Group key={kind} title={title} help={help} skills={skills.filter(s => s.suggestion === kind)} chosen={chosen} toggle={toggle}/>)}

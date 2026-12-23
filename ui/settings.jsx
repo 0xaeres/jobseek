@@ -7,13 +7,14 @@ import { Select } from './components/select'
 import { openGmailSettings } from './connection'
 import { Choice, Loading, Page, Problem } from './parts'
 import { Check, PreferencesForm } from './preferences'
+import { DeleteProfile } from './profiles'
 import { gmail, preferences, providers, savePreferences, setHourly, setProvider, useHourly, useProvider, useResource } from './state'
 import { companyName, count } from './text'
 
 const sources = { greenhouse: 'Greenhouse', lever: 'Lever', ashby: 'Ashby' }
 
 function Section({ title, help, children }) {
-  return <Card as="section" aria-label={title}><CardHeader><CardTitle>{title}</CardTitle><CardDescription>{help}</CardDescription></CardHeader><CardContent>{children}</CardContent></Card>
+  return <Card as="section" aria-label={title}><CardHeader><CardTitle>{title}</CardTitle><CardDescription className="wrap-anywhere">{help}</CardDescription></CardHeader><CardContent>{children}</CardContent></Card>
 }
 
 export function Settings() {
@@ -22,9 +23,9 @@ export function Settings() {
   return <Page title="Settings"><div className="grid max-w-[760px] gap-6">
     <Section title="Assistant" help="Used for tailoring, letters, fit checks, startup search and next steps. It uses your own login.">
       <Choice label="Assistant" options={providers} value={useProvider()} onChange={setProvider}/></Section>
-    <Section title="Search preferences" help="These decide which roles are kept and how they are ranked.">
-      {prefs ? <PreferencesForm prefs={prefs} full/> : waiting}</Section>
-    <Section title="Job boards" help="Public company boards that Jobseek reads for roles.">{prefs ? <Boards boards={prefs.boards}/> : waiting}</Section>
+    <Section title="Search profile" help={prefs ? <>These settings belong to “{prefs.name}” and decide which roles it lists and how they are ranked.{prefs.profiles.length > 1 && ' To edit another profile, open it in Jobs first.'}</> : 'These decide which roles are listed and how they are ranked.'}>
+      {prefs ? <><PreferencesForm key={prefs.active} prefs={prefs} full/><DeleteProfile prefs={prefs}/></> : waiting}</Section>
+    <Section title="Job boards" help="Public company boards that Jobseek reads for roles. All your search profiles share this list.">{prefs ? <Boards boards={prefs.boards}/> : waiting}</Section>
     <Section title="Automatic refresh" help="Off unless you turn it on.">
       <Check role="switch" checked={useHourly()} onChange={e => setHourly(e.target.checked)}>Look for new roles every hour while Jobseek is open</Check>
       <p className="mt-1 text-sm text-muted-foreground">New roles wait behind a button in Jobs, so the list never moves by itself.</p></Section>

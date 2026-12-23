@@ -4,7 +4,7 @@ import { delivery, gmailCompose, noContact, writeOutreach } from './lib/outreach
 import { research } from './lib/research.js';
 import { build } from './lib/builder.js';
 import { assessListing, getListing, listings, updateListing } from './lib/listings.js';
-import { preferences, savePreferences, search, storedJobs } from './lib/jobs.js';
+import { createProfile, deleteProfile, openProfile, preferences, savePreferences, search, storedJobs } from './lib/jobs.js';
 import { runDiscovery, leads } from './lib/discover.js';
 import { renderLetter } from './lib/render.js';
 import { createServer } from 'node:http';
@@ -56,8 +56,10 @@ const server = createServer(async (req, res) => {
     if (!LOCAL.test(req.headers.host ?? "")) throw new HttpError(403, "Forbidden host");
     if (req.headers.origin && req.headers.origin !== 'http://' + req.headers.host) throw new HttpError(403, 'Forbidden origin');
     res.setHeader('Cache-Control', 'no-store');
-    let pathname;
-    try { pathname = new URL(req.url, "http://x").pathname; } catch { throw new HttpError(400, "Malformed URL"); }
+    let pathname, searchParams;
+    try { ({ pathname, searchParams } = new URL(req.url, "http://x")); } catch { throw new HttpError(400, "Malformed URL"); }
+    // The search profile a request is about. Without one it is the profile opened last.
+    const profile = searchParams.get('profile') ?? undefined;
     res.setHeader('Referrer-Policy', 'no-referrer');
     res.setHeader('X-Frame-Options', 'SAMEORIGIN');
     if (pathname === '/oauth/google' && req.method === 'GET') {
@@ -92,15 +94,22 @@ const server = createServer(async (req, res) => {
       return send(res, 200, 'text/html; charset=utf-8', render(validate(await body(req))));
     if (pathname === '/api/research' && req.method === 'POST') return json(res, 200, await research(await body(req)));
     if (pathname === '/api/build' && req.method === 'POST') return json(res, 200, await build(await body(req)));
-    if (pathname === '/api/preferences' && req.method === 'GET') return json(res, 200, preferences());
-    if (pathname === '/api/preferences' && req.method === 'PUT') return json(res, 200, savePreferences(await body(req)));
-    if (pathname === '/api/jobs' && req.method === 'POST') return json(res, 200, await search(await body(req), read()));
-    if (pathname === '/api/jobs' && req.method === 'GET') return json(res, 200, storedJobs(read()));
+    if (pathname === '/api/preferences' && req.method === 'GET') return json(res, 200, preferences(profile));
+    if (pathname === '/api/preferences' && req.method === 'PUT') return json(res, 200, savePreferences(await body(req), profile));
+    if (pathname === '/api/search-profiles' && req.method === 'POST') return json(res, 201, createProfile(await body(req), profile));
+    const own = /^\/api\/search-profiles\/([\w-]+)(\/open)?$/.exec(pathname);
+    if (own?.[2] && req.method === 'POST') return json(res, 200, openProfile(own[1]));
+    if (own && !own[2] && req.method === 'DELETE') return json(res, 200, deleteProfile(own[1]));
+    if (pathname === '/api/jobs' && req.method === 'POST') return json(res, 200, await search(await body(req), read(), profile));
+    // A posting's address finds its role whichever profile it belongs to.
+    if (pathname === '/api/jobs' && req.method === 'GET' && searchParams.has('url'))
+      return json(res, 200, listings().filter(job => job.url === searchParams.get('url')));
+    if (pathname === '/api/jobs' && req.method === 'GET') return json(res, 200, storedJobs(read(), preferences(profile)));
     if (pathname === '/api/insights' && (req.method === 'GET' || req.method === 'POST')) {
-      const report = insights(listings(), read(), preferences());
+      const report = insights(listings(), read(), preferences(profile));
       return json(res, 200, req.method === 'GET' ? report : await studyPlan(report, read(), await body(req)));
     }
-    if (pathname === '/api/discover' && req.method === 'POST') return json(res, 200, await runDiscovery(await body(req), read()));
+    if (pathname === '/api/discover' && req.method === 'POST') return json(res, 200, await runDiscovery(await body(req), read(), { profile }));
     if (pathname === '/api/leads' && req.method === 'GET') return json(res, 200, leads());
     const job = /^\/api\/jobs\/([a-f0-9]+)(\/assess)?$/.exec(pathname);
     if (job && !job[2] && req.method === 'GET') return json(res, 200, getListing(job[1]));
@@ -125,7 +134,7 @@ const server = createServer(async (req, res) => {
       if (![name,label,email,city].every(v => typeof v === 'string') || !name.trim())
         throw new HttpError(400, 'Enter your full name.');
       const resume = read();
-      if (resume.basics?.name?.trim()) throw new HttpError(409, 'Profile already exists. Reload to open it.');
+      if (resume.basics?.name?.trim()) throw new HttpError(409, 'You already have a master resume. Reload to open it.');
       const basics = resume.basics ??= {};
       Object.assign(basics, { name: name.trim(), label, email, location: { ...basics.location, city } });
       write(resume);
@@ -148,7 +157,7 @@ const server = createServer(async (req, res) => {
     if (pathname === '/api/import-json' && req.method === 'POST') {
       const incoming = await body(req);
       if (req.headers['if-none-match'] === '*' && read().basics?.name?.trim())
-        throw new HttpError(412, 'A profile was created in another tab. Reload before importing.');
+        throw new HttpError(412, 'A resume was created in another tab. Reload before importing.');
       importResume(incoming);
       return json(res, 200, { ok: true });
     }

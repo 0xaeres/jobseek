@@ -21,26 +21,35 @@ export async function api(path, body, method = 'POST', { headers, signal } = {})
   }
   const data = await response.json().catch(() => ({}))
   if (!response.ok) {
+    if (response.status === 410) reopen()
     const known = data.error && data.error !== 'Internal error'
     throw Object.assign(new Error(known ? data.error : 'Something went wrong inside Jobseek. Try again.'), { status: response.status })
   }
   return data
 }
 
+// The search profile this window shows. Another window may show another one, so every request names it.
+const here = () => preferences.get().data?.active
+export const about = (path, profile = here()) => profile ? `${path}?profile=${profile}` : path
+
 // Server data shared between views. It stays on screen while a fresh copy loads.
-function resource(path) {
+// `owned` data belongs to a search profile, so only the newest answer counts: an older one may be about another profile.
+function resource(path, owned) {
   const store = createStore({})
+  let turn = 0
   return { ...store,
-    put: data => store.set({ data }),
+    put(data) { turn++; store.set({ data }) },
     async load() {
-      try { store.set({ data: await api(path) }) }
-      catch (error) { store.set({ ...store.get(), error: error.message }) }
+      const asked = ++turn
+      const show = next => { if (!owned || asked === turn) store.set(next) }
+      try { show({ data: await api(owned ? about(path) : path) }) }
+      catch (error) { show({ ...store.get(), error: error.message }) }
     }
   }
 }
-export const preferences = resource('/api/preferences')
+export const preferences = resource('/api/preferences', true)
 export const applications = resource('/api/variants')
-export const insights = resource('/api/insights')
+export const insights = resource('/api/insights', true)
 export const leads = resource('/api/leads')
 export const gmail = resource('/api/gmail')
 export function useResource(source) {
@@ -113,12 +122,14 @@ let edits = 0
 const listed = job => !job.dismissed && (job.status !== 'closed' || job.saved || job.applied)
 
 export async function loadJobs(replace = false) {
-  const before = edits
-  const results = (await api('/api/jobs')).filter(listed)
+  const before = edits, profile = here()
+  const results = (await api(about('/api/jobs'))).filter(listed)
+  // A profile opened meanwhile loads its own roles.
+  if (profile !== here()) return
   // A role saved while this was loading would otherwise look unsaved again.
   if (before !== edits) return loadJobs(replace)
   const { rows } = jobs.get()
-  if (replace || !rows?.length) return update({ rows: results, waiting: null })
+  if (replace || !rows?.some(job => job.inProfile)) return update({ rows: results, waiting: null })
   const fresh = new Map(results.map(job => [job.id, job]))
   const shown = new Set(rows.map(job => job.id))
   const added = results.filter(job => !shown.has(job.id)).length
@@ -134,9 +145,10 @@ export function showWaiting() {
 
 async function searchBoards(replace) {
   update({ search: { running: true } })
+  const profile = here()
   try {
-    const { failed } = await api('/api/jobs', {})
-    await loadJobs(replace)
+    const { failed } = await api(about('/api/jobs'), {})
+    await loadJobs(replace && profile === here())
     const boards = preferences.get().data?.boards.length
     update({ search: { done: true, failed, offline: failed.length > 0 && failed.length === boards } })
   } catch (error) { update({ search: { error: error.message } }) }
@@ -146,7 +158,7 @@ async function readStartups() {
   update({ yc: { running: true } })
   try {
     for (;;) {
-      const { pending, total, read, notRead, stopped } = await api('/api/discover', {})
+      const { pending, total, read, notRead, stopped } = await api(about('/api/discover'), {})
       await loadJobs()
       update({ yc: { running: pending, total, read, notRead, stopped } })
       if (!pending) return
@@ -167,21 +179,31 @@ setInterval(() => { if (hourly.get()) refreshJobs() }, 3600000)
 // Reads roles once per start, on the first view that shows them.
 export function useJobs() {
   const { data: prefs, error } = useResource(preferences)
-  useEffect(() => { if (prefs?.chosen && !jobs.get().search.done) refreshJobs() }, [prefs?.chosen])
+  useEffect(() => { if (prefs?.chosen && !jobs.get().search.done) refreshJobs() }, [prefs?.chosen, prefs?.active])
   return { prefs, error, state: useStore(jobs) }
 }
 export const shortcutsOpen = createStore(false)
 
-let queued = false
+let queued = null
 export async function refreshJobs(replace = false) {
   // Preferences changed during a search need one more search with the new ones.
-  if (jobs.get().search.running) { queued ||= replace; return }
+  if (jobs.get().search.running) { if (replace) queued = here(); return }
   update({ search: { running: true } })
-  try { await loadJobs(replace) }
+  try {
+    if (!here()) {
+      const data = await api('/api/preferences')
+      if (!here()) preferences.put(data)
+    }
+    await loadJobs(replace)
+  }
   catch (error) { return update({ search: { error: error.message } }) }
   readStartups()
   await searchBoards(replace)
-  if (queued) { queued = false; refreshJobs(true) }
+  if (queued) {
+    const same = queued === here()
+    queued = null
+    refreshJobs(same)
+  }
 }
 
 export async function changeJob(id, changes) {
@@ -190,12 +212,51 @@ export async function changeJob(id, changes) {
   edits++
   const { rows } = jobs.get()
   if (rows && !changes.dismissed && !rows.some(job => job.id === id)) return loadJobs(true)
-  if (rows) update({ rows: rows.map(job => job.id === id ? { ...job, ...changes } : job) })
+  // Without a mark, a role of another profile has no place here.
+  const mark = list => list.map(job => job.id === id ? { ...job, ...changes } : job).filter(job => job.inProfile || job.saved || job.applied)
+  const { waiting } = jobs.get()
+  if (rows) update({ rows: mark(rows), waiting: waiting && { ...waiting, results: mark(waiting.results) } })
 }
 
-export async function savePreferences(changes) {
-  preferences.put(await api('/api/preferences', changes, 'PUT'))
+// A form names the profile it was opened for, which may no longer be the one on screen.
+export async function savePreferences(changes, profile = here()) {
+  const data = await api(about('/api/preferences', profile), changes, 'PUT')
+  const same = profile === here()
+  if (same) preferences.put(data)
+  else preferences.load()
+  refreshJobs(same)
+}
+
+// Puts a profile on screen with nothing left of the last one. Its stored roles are enough, so no board is read.
+function show(data) {
+  if (data.active === here()) return preferences.put(data)
+  sessionStorage.removeItem('filter')
+  update({ rows: null, waiting: null, search: { ...jobs.get().search, error: undefined } })
+  insights.put(undefined)
+  preferences.put(data)
+  const { view, detail } = route.get()
+  if (view === 'jobs' && detail !== 'startups') navigate('jobs', true)
+  if (data.chosen) loadJobs().catch(error => update({ search: { error: error.message } }))
+}
+let choices = 0
+async function choose(request) {
+  const choice = ++choices
+  const data = await request
+  // Two quick choices can be answered out of order. The last one wins.
+  if (choice === choices) show(data)
+}
+export const openProfile = id => choose(api(`/api/search-profiles/${id}/open`, {}))
+export const deleteProfile = id => choose(api('/api/search-profiles/' + id, {}, 'DELETE'))
+export async function createProfile(input) {
+  await choose(api(about('/api/search-profiles'), input))
   refreshJobs(true)
+}
+// The server no longer knows a profile. If it is the one shown here, another window deleted it.
+async function reopen() {
+  const data = await api('/api/preferences').catch(() => null)
+  if (!data) return
+  if (data.profiles.some(p => p.id === here())) preferences.load()
+  else show(data)
 }
 
 export function useElapsed(started) {

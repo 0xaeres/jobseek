@@ -618,24 +618,24 @@ test('Downloads flush pending edits before they start', async () => {
   assert.equal(downloads, 0);
 });
 
-test('first launch preserves partial data, creates one profile and stays dark', async () => {
+test('first launch preserves partial data, saves personal details once and stays dark', async () => {
   await seed({ basics: { name: '', profiles: [] }, work: fixture.work, meta: { template: 'modern' } });
   await visit('/', { colorScheme: 'light' });
   await page.getByRole('heading', { name: 'Start with your CV' }).waitFor();
   assert.equal(await editor().count(), 0);
   await page.getByRole('button', {name:'Start from scratch'}).click();
-  await page.getByRole('button', {name:'Create profile'}).click();
+  await page.getByRole('button', {name:'Save personal details'}).click();
   assert.equal(await page.getByLabel('Full name').evaluate((e) => e.validity.valid), false);
   await page.getByLabel('Full name').fill('Ada Doe');
   await page.getByLabel('City').fill('Delhi');
   await page.getByLabel('Professional title').fill('Engineer');
-  await page.getByRole('button', {name:'Create profile'}).click();
+  await page.getByRole('button', {name:'Save personal details'}).click();
   await editor().waitFor();
   assert.deepEqual((await saved()).work, fixture.work);
   assert.equal((await saved()).basics.location.city, 'Delhi');
   const stale = await api('/api/profile',{method:'POST',body:JSON.stringify({name:'Stale'})});
   assert.equal(stale.status,409);
-  // Every start with a profile opens Today.
+  // Every start with a resume opens Today.
   await page.goto('about:blank');
   await page.goto(base + '/');
   await page.getByRole('heading', { name: 'Today', level: 1 }).waitFor();
@@ -697,9 +697,9 @@ test('CV import reads PDF and DOCX locally, previews before saving, and handles 
   const xml = '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>Avery Quill</w:t></w:r></w:p><w:p><w:r><w:t>Engineer</w:t></w:r></w:p></w:body></w:document>';
   await chooseFile('resume.docx',Buffer.from(zipSync({'word/document.xml':strToU8(xml)})));
   await page.getByRole('button',{name:'Build resume'}).click();
-  await page.getByRole('button',{name:'Create profile'}).waitFor();
+  await page.getByRole('button',{name:'Save master resume'}).waitFor();
   assert.equal(requests[1].text,'Avery Quill\nEngineer');
-  await page.getByRole('button',{name:'Create profile'}).click();
+  await page.getByRole('button',{name:'Save master resume'}).click();
   await at('basics').getByText('Avery Quill').waitFor();
   const stale = await api('/api/import-json', { method:'POST', headers:{'if-none-match':'*'}, body:JSON.stringify({basics:{name:'Other'}}) });
   assert.equal(stale.status,412);

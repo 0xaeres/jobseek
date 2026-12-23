@@ -5,16 +5,17 @@ import { Button } from './components/button'
 import { Card, CardContent } from './components/card'
 import { Textarea } from './components/textarea'
 import { Empty, ExternalLink, Loading, Offline, Problem, TaskStatus } from './parts'
-import { api, leads, loadJobs, navigate, providers, run, useProvider, useResource, useTask } from './state'
+import { about, api, leads, loadJobs, navigate, providers, run, useProvider, useResource, useTask } from './state'
 import { day } from './text'
 
-export function Startups() {
+// `profile` is the search profile on screen. A search belongs to the one it was started for.
+export function Startups({ profile }) {
   const provider = useProvider()
-  const task = useTask('startups')
+  const task = useTask('startups:' + profile)
   const { data, error } = useResource(leads)
   const [request, setRequest] = useState(sessionStorage.request || '')
-  const search = provider => run('startups', provider, async provider => {
-    const { roles, leads: found } = await api('/api/discover', { provider, request: request.trim() })
+  const search = provider => run('startups:' + profile, provider, async provider => {
+    const { roles, leads: found } = await api(about('/api/discover', profile), { provider, request: request.trim() })
     leads.put(found)
     await loadJobs()
     return { roles }
@@ -26,8 +27,8 @@ export function Startups() {
         <Textarea rows={3} maxLength={500} value={request} onChange={e => { setRequest(e.target.value); sessionStorage.request = e.target.value }}
           placeholder="Small teams in Bengaluru building developer tools or AI infrastructure"/>
       </label>
-      <p className="max-w-[68ch] text-sm text-muted-foreground">{providers[provider]} searches the web once, which takes about two minutes. It receives this request, your preferences and the names of your skills. It does not receive your name or employers.</p>
-      <Button type="submit" disabled={task.running} className="justify-self-start"><Search/>Search with {providers[provider]}</Button>
+      <p className="max-w-[68ch] text-sm text-muted-foreground">{providers[provider]} searches the web once, which takes about two minutes. It receives this request, this search profile’s preferences and the names of your skills. It does not receive your name or employers.</p>
+      <Button type="submit" disabled={!profile || task.running} className="justify-self-start"><Search/>Search with {providers[provider]}</Button>
       <Offline>The search needs a connection.</Offline>
       <TaskStatus task={task} doing="Searching for startups" start={search}/>
     </form></CardContent></Card>
@@ -39,7 +40,7 @@ export function Startups() {
     </section>}
     <section>
       <h2 className="text-lg font-semibold">Companies to check</h2>
-      <p className="mt-1 max-w-[68ch] text-sm text-muted-foreground">These are not confirmed openings. Look at each careers page before you spend time on an application. Roles that could be confirmed are in the Roles list.</p>
+      <p className="mt-1 max-w-[68ch] text-sm text-muted-foreground">These are not confirmed openings. Look at each careers page before you spend time on an application. Roles that could be confirmed are in the Roles list. All your search profiles share this list.</p>
       <div className="mt-4">
         {error && !data ? <Problem retry={leads.load}>{error}</Problem>
           : !data ? <Loading label="Loading companies" rows={3} className="h-24"/>

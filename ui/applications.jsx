@@ -25,7 +25,8 @@ export async function changeApplication(app, changes) {
   await api('/api/variants/' + encodeURIComponent(app.slug) + '/documents', changes, 'PUT')
   await applications.load()
   if (changes.status && app.jobUrl) {
-    const job = (await api('/api/jobs')).find(job => job.url === app.jobUrl)
+    // The role may belong to any search profile, so it is found by its address.
+    const [job] = await api('/api/jobs?url=' + encodeURIComponent(app.jobUrl))
     if (job) await changeJob(job.id, { applied: changes.status !== 'draft' })
   }
 }

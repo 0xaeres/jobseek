@@ -8,7 +8,7 @@ import { savePreferences } from './state'
 import { companyName, companySlug } from './text'
 
 export const employers = { startup: 'Startups', 'scale-up': 'Scale-ups', multinational: 'Large companies', balanced: 'No preference' }
-const split = text => text.split(',').map(s => s.trim()).filter(Boolean)
+export const split = text => text.split(',').map(s => s.trim()).filter(Boolean)
 
 export function Employers({ value, onChange }) {
   return <fieldset>
@@ -26,7 +26,7 @@ export function Check({ children, ...props }) {
   return <label className="flex min-h-7 items-center gap-2.5 text-sm"><input type="checkbox" className="size-4" {...props}/>{children}</label>
 }
 
-function Text({ label, hint, ...props }) {
+export function Text({ label, hint, ...props }) {
   return <label className="grid gap-1.5 text-sm font-medium">{label}
     <Input className="font-normal" {...props}/>
     {hint && <span className="text-xs font-normal text-muted-foreground">{hint}</span>}
@@ -35,23 +35,27 @@ function Text({ label, hint, ...props }) {
 
 // `full` adds the fields that only Settings shows.
 export function PreferencesForm({ prefs, full, onSaved }) {
+  const excluded = prefs.excludedCompanies.map(companyName).join(', ')
   const [draft, setDraft] = useState({ ...prefs, locations: prefs.locations.join(', '),
-    roleFamilies: prefs.roleFamilies.join(', '), excludedCompanies: prefs.excludedCompanies.map(companyName).join(', ') })
+    roleFamilies: prefs.roleFamilies.join(', '), excludedCompanies: excluded })
   const [state, setState] = useState({})
   const set = key => e => { setState({}); setDraft({ ...draft, [key]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }) }
   async function save(event) {
     event.preventDefault()
     setState({ busy: true })
-    const { employerType, workplace, preferYC, preferRecentlyFunded, roles } = draft
+    const { name, employerType, workplace, preferYC, preferRecentlyFunded, roles } = draft
     try {
-      await savePreferences({ workplace, locations: split(draft.locations), excludedCompanies: split(draft.excludedCompanies).map(companySlug),
+      await savePreferences({ workplace, locations: split(draft.locations),
+        // Shared by all profiles, so an untouched list must not undo a change made in another window.
+        ...draft.excludedCompanies !== excluded && { excludedCompanies: split(draft.excludedCompanies).map(companySlug) },
         ...(prefs.chosen || employerType !== prefs.employerType) && { employerType },
-        ...full && { preferYC, preferRecentlyFunded, roles, roleFamilies: split(draft.roleFamilies) } })
+        ...full && { name, preferYC, preferRecentlyFunded, roles, roleFamilies: split(draft.roleFamilies) } }, prefs.active)
       setState({ saved: true })
       onSaved?.()
     } catch (error) { setState({ error: error.message }) }
   }
   return <form onSubmit={save} className="grid gap-5">
+    {full && <Text label="Profile name" value={draft.name} onChange={set('name')} required maxLength={40}/>}
     <Employers value={draft.employerType} onChange={employerType => { setState({}); setDraft({ ...draft, employerType }) }}/>
     {full && <div className="grid gap-1">
       <Check checked={draft.preferYC} onChange={set('preferYC')}>Prefer YC companies</Check>
@@ -65,7 +69,10 @@ export function PreferencesForm({ prefs, full, onSaved }) {
         <option value="any">Any</option><option value="remote">Remote</option><option value="hybrid">Hybrid</option><option value="onsite">On-site</option>
       </Select>
     </label>
-    <Text label="Companies to leave out" value={draft.excludedCompanies} onChange={set('excludedCompanies')} placeholder="None" hint="Separate with commas."/>
+    <div className={full && 'grid gap-4 border-t pt-5'}>
+      {full && <h3 className="font-semibold">Shared by all your search profiles</h3>}
+      <Text label="Companies to leave out" value={draft.excludedCompanies} onChange={set('excludedCompanies')} placeholder="None" hint={'Separate with commas.' + (full ? '' : ' Shared by all your search profiles.')}/>
+    </div>
     {state.error && <Problem>{state.error}</Problem>}
     <div className="flex items-center gap-3">
       <Button type="submit" disabled={state.busy}>{state.busy ? 'Saving…' : 'Save preferences'}</Button>
@@ -80,7 +87,7 @@ export function FirstVisit({ prefs }) {
   async function save(event) {
     event.preventDefault()
     if (!draft.employerType) return setError('Choose one of the four options. No preference is fine.')
-    try { await savePreferences(draft) } catch (err) { setError(err.message) }
+    try { await savePreferences(draft, prefs.active) } catch (err) { setError(err.message) }
   }
   return <div className="mx-auto max-w-[640px] px-5 py-12 sm:px-8"><Card><CardContent className="sm:p-8"><form onSubmit={save} className="grid gap-6">
     <div>
