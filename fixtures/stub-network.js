@@ -20,6 +20,13 @@ const boards = Object.fromEntries(['sarvam', 'atlan', 'ema', 'kong', 'harvey'].m
 boards.small = [role('small', 'Backend Engineer')];
 boards.bulk = Array.from({ length: 300 }, (_, i) => role('bulk', `Backend Engineer ${i + 1}` + (i % 9 ? '' : ', Payments Reconciliation, Ledger Infrastructure and Distributed Settlement Systems'),
   { publishedAt: i % 7 ? undefined : '2026-10-01' }));
+// Roles that name mobile work in the title or the duties, and general titles that name no kind at all.
+const plain = asks.replace('backend services for our payments product', 'our payments product').replace('backend experience', 'experience');
+const general = ['Software Engineer II', 'Founding Engineer', 'Product Engineer'].map(title => role('mixed', title, { descriptionPlain: plain }));
+boards.mixed = [role('mixed', 'Android Engineer'), role('mixed', 'iOS Engineer', { publishedAt: undefined, descriptionPlain: asks.replace('3+', '9+') }),
+  role('mixed', 'Software Engineer, Payments', { descriptionPlain: plain + '\nBuild our mobile apps.' }), ...general];
+boards.general = general;
+boards.many = [role('many', 'Android Engineer'), ...Array.from({ length: 300 }, (_, i) => role('many', `Software Engineer ${i + 1}`, { descriptionPlain: plain }))];
 
 globalThis.fetch = async input => {
   const url = String(input);

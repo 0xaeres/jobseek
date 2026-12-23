@@ -1,5 +1,6 @@
 import { Bookmark, CircleCheck, RefreshCw, SlidersHorizontal } from 'lucide-react'
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { Button } from './components/button'
 import { Dialog } from './components/dialog'
 import { Input } from './components/input'
@@ -50,7 +51,7 @@ function Activity({ state: { search, yc } }) {
 }
 
 const Row = memo(function Row({ job, selected, onOpen }) {
-  const labels = [job.ycBatch && 'YC ' + job.ycBatch, job.funding && 'Funded ' + new Date(job.funding.date).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })].filter(Boolean)
+  const labels = [job.focus === '' && 'General title', job.ycBatch && 'YC ' + job.ycBatch, job.funding && 'Funded ' + new Date(job.funding.date).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })].filter(Boolean)
   const gone = job.status === 'closed' ? 'No longer listed' : job.status === 'unknown' ? 'May no longer be open' : ''
   return <div role="option" id={'job-' + job.id} aria-selected={selected} onClick={() => onOpen(job.id)}
     className={cn('lazy-row flex cursor-default gap-3 rounded-lg px-3 py-3', selected ? 'bg-wash' : 'hover:bg-muted')}>
@@ -80,13 +81,15 @@ function Roles({ prefs, state, selected }) {
   const [text, setText] = useState(sessionStorage.filter || '')
   const [show, setShow] = useState('all')
   const [band, setBand] = useState('any')
+  const [general, setGeneral] = useState(sessionStorage.general === 'true')
   const [undo, setUndo] = useState(null)
   const help = useStore(shortcutsOpen), setHelp = shortcutsOpen.set
   const [adjusting, setAdjusting] = useState(false)
-  const filter = useRef(null), list = useRef(null), reader = useRef(null)
+  const filter = useRef(null), pane = useRef(null), list = useRef(null), reader = useRef(null)
   const { data: saved = [] } = useResource(applications)
   const { rows, waiting, search } = state
   sessionStorage.filter = text
+  sessionStorage.general = general
 
   const sent = useMemo(() => new Set(saved.filter(a => a.status !== 'draft' && a.jobUrl).map(a => a.jobUrl)), [saved])
   const present = useMemo(() => (rows ?? []).filter(job => !job.dismissed)
@@ -98,9 +101,15 @@ function Roles({ prefs, state, selected }) {
       return words.every(word => line.includes(word))
     })
   }, [present, text])
-  const groups = { all: matching.filter(j => j.inProfile), saved: matching.filter(j => j.saved), applied: matching.filter(j => j.applied) }
+  const mine = matching.filter(j => j.inProfile), generals = mine.filter(j => !j.focus)
+  // A text search looks through general titles too, and marks each one.
+  const searching = text.trim() !== '', everything = general || searching
+  const groups = { all: [...mine.filter(j => j.focus), ...everything ? generals : []], saved: matching.filter(j => j.saved), applied: matching.filter(j => j.applied) }
   const inGroup = groups[show]
-  const visible = useMemo(() => band === 'any' ? inGroup : inGroup.filter(j => j.band === band), [matching, show, band])
+  const inBand = jobs => band === 'any' ? jobs : jobs.filter(j => j.band === band)
+  const visible = useMemo(() => inBand(inGroup), [matching, show, band, general])
+  const spare = show === 'all' && !searching ? inBand(generals).length : 0
+  const unfocused = spare > 0 && !present.some(j => j.focus)
   const id = selected || visible[0]?.id
   const job = present.find(j => j.id === id)
 
@@ -128,6 +137,19 @@ function Roles({ prefs, state, selected }) {
       navigate('jobs/' + undo.job.id, true)
       list.current?.focus()
     } catch (error) { setUndo({ error: error.message }) }
+  }
+
+  const toggleGeneral = () => {
+    setGeneral(!general)
+    // The button moves below the roles it shows, so the list takes the keyboard where they start.
+    if (!general) list.current.focus({ preventScroll: true })
+  }
+  const onlyGeneral = waiting?.added === 0 && !everything
+  const showNew = () => {
+    if (!onlyGeneral) { showWaiting(); pane.current.scrollTop = 0; return }
+    const first = waiting.results.find(j => j.focus === '' && !rows.some(row => row.id === j.id))
+    flushSync(() => { showWaiting(); setGeneral(true); setShow('all'); setBand('any') })
+    document.getElementById('job-' + first.id)?.scrollIntoView({ block: 'center' })
   }
 
   const act = useRef()
@@ -187,15 +209,22 @@ function Roles({ prefs, state, selected }) {
       </div>
       {!rows?.length && <Notices state={state}/>}
       <div className="relative flex min-h-0 flex-1 flex-col">
+        <div ref={pane} className="min-h-0 flex-1 overflow-y-auto">
+        {unfocused && <div className="grid gap-1 px-5 pt-5 pb-2"><p className="font-medium">No role here names the kind you want</p>
+          <p className="text-muted-foreground">The general titles below may still fit. Read a posting to see what the work is.</p></div>}
         <div ref={list} role="listbox" aria-label="Roles" tabIndex={0} aria-activedescendant={job && visible.includes(job) ? 'job-' + id : undefined}
-          aria-busy={loading || empty} className="grid min-h-0 flex-1 content-start gap-0.5 overflow-y-auto p-2 -outline-offset-2!">
+          aria-busy={loading || empty} className="grid grid-cols-[minmax(0,1fr)] content-start gap-0.5 p-2 -outline-offset-2!">
           {loading || empty ? Array.from({ length: 9 }, (_, i) => <div key={i} role="presentation" className="grid h-[68px] content-center gap-2 px-3">
             <Skeleton className="h-3.5 w-4/5"/><Skeleton className="h-3 w-1/2"/></div>)
             : visible.map(job => <Row key={job.id} job={job} selected={job.id === id} onOpen={open}/>)}
         </div>
-        {!loading && !empty && visible.length === 0 && !(search.error && !rows) && <Empty none={none} show={show} clear={() => { setText(''); setBand('any'); setShow('all') }}/>}
-        {waiting && <Button className="absolute bottom-4 left-1/2 -translate-x-1/2 shadow-float" onClick={() => { showWaiting(); list.current.scrollTop = 0 }}>
-          Show {count(waiting.added, 'new role')}</Button>}
+        {!loading && !empty && visible.length === 0 && !unfocused && !(search.error && !rows) && <Empty none={none} show={show} clear={() => { setText(''); setBand('any'); setShow('all') }}/>}
+        {spare > 0 && <div className={cn('grid justify-items-start gap-2 px-5 pt-3 pb-5', waiting && 'pb-16')}>
+          <Button variant="outline" aria-describedby="general-titles" onClick={toggleGeneral}>{general ? 'Hide general titles' : `Show ${count(spare, 'general title')}`}</Button>
+          <p id="general-titles" className="text-sm text-muted-foreground">Engineering roles whose title and duties do not name the kind you want.</p></div>}
+        </div>
+        {waiting && <Button className="absolute bottom-4 left-1/2 -translate-x-1/2 shadow-float" onClick={showNew}>
+          Show {onlyGeneral ? count(waiting.general, 'new general title') : count(waiting.added + (everything ? waiting.general : 0), 'new role')}</Button>}
       </div>
       {rows?.length > 0 && <Notices state={state} hasRows/>}
       {undo && <Notice error={undo.error} undo={undo.job && restore} close={() => setUndo(null)}>Dismissed {undo.job?.title}</Notice>}
@@ -226,7 +255,7 @@ function Notices({ state: { search }, hasRows }) {
 }
 
 function Empty({ none, show, clear }) {
-  return <div className="absolute inset-x-0 top-8 grid justify-items-start gap-3 px-6">
+  return <div className="grid justify-items-start gap-3 px-6 py-4">
     {none ? <><p className="font-medium">No matching roles yet</p>
       <p className="text-muted-foreground">Add job boards or widen the kinds of role you want in <a className="link" href="#/settings">Settings</a>. You can also <a className="link" href="#/jobs/startups">look for startups</a>.</p></>
       : <><p className="font-medium">{show === 'saved' ? 'No saved roles here' : show === 'applied' ? 'No applied roles here' : 'No role matches these filters'}</p>
