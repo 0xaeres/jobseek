@@ -11,7 +11,7 @@ export async function packageApp(dir, out, pack = packager) {
     dir, out, name: 'Jobseek', appVersion: '1.0.0', platform: 'darwin', arch: 'arm64',
     icon: fileURLToPath(new URL('./icon.icns', import.meta.url)),
     asar: false, prune: true,
-    ignore: /^\/(?!(desktop|lib|public|node_modules)(\/|$)|server\.js$|package\.json$)/
+    ignore: /^\/(?!(desktop|lib|public|node_modules)(\/|$)|server\.js$|package\.json$|LICENSE\.md$)/
   });
   const bundle = join(build, 'Jobseek.app');
   for (const name of ['playwright', 'playwright-core']) {

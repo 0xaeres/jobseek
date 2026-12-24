@@ -1,6 +1,7 @@
 {
   "name": "jobseek",
   "private": true,
+  "license": "PolyForm-Strict-1.0.0",
   "type": "module",
   "productName": "Jobseek",
   "main": "desktop/main.js",

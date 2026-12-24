@@ -96,4 +96,8 @@ Then open [127.0.0.1:3000](http://127.0.0.1:3000). `npm test` runs the tests, an
 
 The [guide](docs/guide.md) covers each feature in detail, including Gmail setup and where files are kept.
 
+## License
+
+You can use Jobseek for free in your own job search, and read or run the source. You may not copy its code into another project, change it, share it or sell it. The terms are in the [PolyForm Strict License](LICENSE.md). Code from other projects, such as the [shadcn/ui components](ui/components/LICENSE), keeps its own license.
+
 The people and companies in the screenshots are made up.
