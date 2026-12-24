@@ -153,6 +153,13 @@ test('Hostile HTML in a posting is stored as plain text', async t => {
   assert.doesNotMatch(description, /[<>]|evil|onerror/);
 });
 
+test('Markdown in a posting is stored as plain text', async t => {
+  yc(t, ['marked'], answer(`# **Backend Engineer**\n\n**Company:** Marked\\\n***\n## What you will do\n* Own _all_ of the \`api_v2_core\` service\n- Read [our blog](https://a.example/x)\n1\\. Ship 2 * 3 things\n${full}`));
+  const id = summaryOnly('marked');
+  await readNow(id);
+  assert.equal(getListing(id).description, summary + `\nBackend Engineer\nCompany: Marked\nWhat you will do\n* Own all of the api_v2_core service\n- Read our blog\n1. Ship 2 * 3 things\n${full}`);
+});
+
 test('A summary saved before this change is kept and read', async t => {
   yc(t, ['legacy']);
   const id = summaryOnly('legacy', { summary: undefined });

@@ -76,3 +76,9 @@ test('A ranked role says what makes it focused, and its score does not depend on
   assert.equal(role('Frontend Engineer', { roles: 'frontend' }).focus, null);
   assert.deepEqual([role('Backend Engineer').components.role, role('Software Engineer', {}, 'Build backend services').components.role, role('Founding Engineer').components.role], [30, 30, 18]);
 });
+
+test('SEO, go-to-market and React Native titles are not matched by duties that mention AI', () => {
+  for (const title of ['SEO Engineer', 'GTM Engineer', 'React Native Developer'])
+    assert.equal(roleFit({ title, description: 'You will build AI tools.' }, ['applied AI', 'backend']), null);
+  assert.equal(by('Mobile', 'React Native Developer'), 'title');
+});
