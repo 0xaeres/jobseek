@@ -107,7 +107,7 @@ function Next({ app, doc, noContact, update }) {
   }
   const linked = ['letter', 'claims'].includes(step.kind) && <a href={'#/' + step.href} className={buttonVariants()}>{step.action}<ArrowRight/></a>
   const Icon = step.resting ? Clock : step.urgent ? BellRing : ArrowRight
-  return <section aria-label="Next step"><Card className={step.resting ? '' : 'border-primary/35 bg-wash'}><CardContent className="flex items-start gap-4">
+  return <section aria-label="Next step"><Card><CardContent className="flex items-start gap-4">
     <span className={cn('grid size-9 shrink-0 place-items-center rounded-lg max-sm:hidden', step.resting ? 'bg-raised text-muted-foreground' : 'bg-primary text-primary-foreground')}><Icon size={18}/></span>
     <div className="min-w-0 flex-1 wrap-anywhere"><CardTitle>{step.title}</CardTitle><p className="mt-1 max-w-[64ch] text-foreground/80">{step.why}</p>
       <div className="mt-4 flex flex-wrap gap-2 empty:hidden">{actions[step.kind] ?? linked}</div></div>

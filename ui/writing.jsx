@@ -54,7 +54,7 @@ export function Writing({ label, id, value, onChange, claims = [], onConfirm, ta
   return <div className="@container">
     <div className={"relative grid items-start gap-x-4 gap-y-3 " + (flags.length ? '@min-[540px]:grid-cols-[minmax(0,1fr)_200px]' : 'grid-cols-[minmax(0,1fr)]')}>
       <div className="min-w-0">
-        <div className="relative grid rounded-lg bg-background">
+        <div className="relative grid rounded-lg bg-well">
           <div ref={mirror} aria-hidden="true" className={text + ' mirror invisible relative border-transparent'} style={{ minHeight: rows * 1.5 + 'rem' }}>{parts}{value.slice(end)}{'\n'}</div>
           <textarea ref={area} id={id} aria-label={label} aria-describedby={own} value={value} maxLength={maxLength} onChange={e => onChange(e.target.value)}
             className={text + ' relative h-full resize-none overflow-hidden rounded-md border-input bg-transparent'}/>

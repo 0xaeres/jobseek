@@ -21,7 +21,7 @@ export function Employers({ value, onChange }) {
     <legend className="mb-2 text-sm font-medium">Where do you want to work?</legend>
     <div className="grid gap-2">
       {Object.entries(companyTypes).map(([key, [label, help]]) =>
-        <label key={key} className="flex items-start gap-2.5 rounded-md border border-input bg-background px-3 py-2.5 text-sm transition-colors hover:bg-raised has-checked:border-primary has-checked:bg-wash">
+        <label key={key} className="flex items-start gap-2.5 rounded-md border border-input bg-well px-3 py-2.5 text-sm transition-colors hover:bg-raised has-checked:border-primary has-checked:lit">
           <input type="radio" name="employer" value={key} checked={value === key} onChange={() => onChange(key)} className="mt-1 shrink-0"
             aria-labelledby={`${id}-${key}`} aria-describedby={`${id}-${key}-help`}/>
           <span className="min-w-0"><span id={`${id}-${key}`} className="block font-medium">{label}</span>

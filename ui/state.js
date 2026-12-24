@@ -59,6 +59,7 @@ export function useResource(source) {
 
 // Long provider calls outlive the view that started them.
 const tasks = createStore({})
+export const allTasks = tasks
 export async function run(key, provider, work) {
   if (tasks.get()[key]?.running) return
   const put = task => tasks.set({ ...tasks.get(), [key]: task })
@@ -205,6 +206,8 @@ export function useJobs() {
   useEffect(() => { if (prefs?.chosen && !jobs.get().search.done) refreshJobs() }, [prefs?.chosen, prefs?.active])
   return { prefs, error, state: useStore(jobs) }
 }
+// The role the reader shows. Without one in the address that is the first of the list.
+export const reading = createStore('')
 export const shortcutsOpen = createStore(false)
 
 let queued = null

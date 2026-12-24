@@ -21,6 +21,12 @@ export function end(key) {
   const { [key]: _, ...rest } = reviews.get()
   reviews.set(rest)
 }
+// Where the review with this number is read.
+export function reviewAddress(id) {
+  const [key, item] = Object.entries(reviews.get()).find(([, item]) => String(item.id) === id) ?? []
+  const slug = key && slugOf(key)
+  return slug ? item.own ? 'review/' + slug : `applications/${slug}/review` : key === 'new' ? 'applications/new' : key && 'review'
+}
 // Something here would be lost: typed text, a running request or a reply.
 export const started = item => !!(item?.started || item?.asking)
 unsaved.add(() => Object.values(reviews.get()).some(started))

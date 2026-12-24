@@ -147,6 +147,7 @@ test('The button for new roles clears the filters that would hide them', async t
   await page.getByRole('searchbox', { name: 'Filter roles' }).fill('android');
   await add(page, { title: 'Flutter Developer', senior: false, band: 'stretch' }, { title: 'Founding Mobile Engineer', focus: '', senior: false });
   await button(page, 'Show 1 new role').click();
+  await page.getByText('Filters cleared to show the new roles.').waitFor();
   await all(page, 2);
   assert.ok((await titles(page)).includes('Flutter Developer'));
   assert.equal(await strength.inputValue(), 'any');

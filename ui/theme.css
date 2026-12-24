@@ -3,32 +3,41 @@
 /* The only place colours are defined. Jobseek is dark only. */
 :root {
   color-scheme: dark;
-  --background: oklch(0.172 0.007 165);
-  --rail: oklch(0.147 0.007 165);
-  --surface: oklch(0.212 0.009 165);
-  --raised: oklch(0.252 0.011 165);
-  --ink: oklch(0.955 0.006 160);
-  --muted: oklch(0.735 0.014 160);
-  --line: oklch(0.287 0.011 165);
-  --control: oklch(0.385 0.014 165);
-  --accent: oklch(0.80 0.155 158);
-  --hover: oklch(0.86 0.135 158);
-  --on-accent: oklch(0.19 0.045 160);
-  --wash: oklch(0.278 0.048 160);
-  --good: oklch(0.80 0.125 160);
-  --caution: oklch(0.83 0.115 80);
-  --caution-wash: oklch(0.285 0.04 80);
-  --bad: oklch(0.765 0.13 25);
-  --tint: oklch(0.955 0.006 160 / 7%);
-  --shadow: oklch(0 0 0 / 34%);
-  --scrim: oklch(0 0 0 / 60%);
+  /* The still colour field behind every screen. `peak` is its brightest point, so text that is readable there is readable anywhere. */
+  --night: #0e1234;
+  --peak: #4431ab;
+  --glow: #0f666e;
+  /* Panels are clear: a thin white fill over the field. The field never moves, so they need no live blur. */
+  --surface: rgb(196 204 255 / 8%);
+  --edge: rgb(255 255 255 / 15%);
+  --raised: rgb(255 255 255 / 7%);
+  --wash: rgb(255 255 255 / 14%);
+  --well: rgb(8 10 28 / 34%);
+  --float: rgb(31 32 66 / 82%);
+  --ink: #f4f5fb;
+  --muted: #d3d7ef;
+  --faint: #a9b0d8;
+  --line: rgb(255 255 255 / 12%);
+  --control: rgb(255 255 255 / 22%);
+  /* White is the next step and the current selection. Teal is met, ready and focus. */
+  --accent: #ffffff;
+  --hover: #dfe2f5;
+  --on-accent: #15172b;
+  --good: #7fe8dc;
+  --caution: #ffd08a;
+  --caution-wash: rgb(60 34 8 / 46%);
+  --bad: #ffbab2;
+  --tint: rgb(255 255 255 / 6%);
+  --shadow: rgb(5 6 20 / 35%);
+  --scrim: rgb(6 7 20 / 62%);
   /* The resume prints on white. */
-  --sheet: oklch(1 0 0);
+  --sheet: #ffffff;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-rail: var(--rail);
+  --color-well: var(--well);
+  --color-float: var(--float);
+  --color-edge: var(--edge);
   --color-foreground: var(--ink);
   --color-card: var(--surface);
   --color-card-foreground: var(--ink);
@@ -41,7 +50,7 @@
   --color-wash: var(--wash);
   --color-input: var(--control);
   --color-border: var(--line);
-  --color-ring: var(--accent);
+  --color-ring: var(--good);
   --color-good: var(--good);
   --color-caution: var(--caution);
   --color-caution-wash: var(--caution-wash);
@@ -50,15 +59,21 @@
   --breakpoint-rail: 56.25rem;
   --text-xs: 0.75rem;
   --text-sm: 0.8125rem;
-  --text-base: 0.875rem;
-  --text-lg: 1rem;
-  --text-xl: 1.25rem;
-  --text-2xl: 1.625rem;
-  --radius-sm: 6px;
-  --radius-md: 8px;
-  --radius-lg: 8px;
-  --radius-xl: 12px;
-  --shadow-float: 0 8px 28px var(--shadow), 0 1px 3px var(--shadow);
+  --text-base: 0.9375rem;
+  --text-lg: 1.0625rem;
+  --text-xl: 1.375rem;
+  --text-2xl: 1.875rem;
+  --text-3xl: 2.875rem;
+  --text-3xl--line-height: 1.08;
+  --radius-sm: 7px;
+  --radius-md: 9px;
+  --radius-lg: 11px;
+  --radius-xl: 20px;
+  --shadow-panel: 0 18px 40px var(--shadow);
+  --shadow-float: 0 24px 60px rgb(5 6 20 / 55%), 0 2px 6px var(--shadow);
+  --animate-reveal: reveal 160ms var(--default-transition-timing-function);
+  --animate-settle: reveal 420ms var(--default-transition-timing-function) backwards;
+  --animate-keep: keep 160ms var(--default-transition-timing-function);
   --default-transition-duration: 160ms;
   --default-transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
 }
@@ -66,33 +81,64 @@
 @layer base {
   * { border-color: var(--line); scrollbar-color: var(--control) transparent; scrollbar-width: thin; }
   body {
-    font: 0.875rem/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font: 0.9375rem/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     color: var(--ink);
-    background: var(--background);
-    accent-color: var(--accent);
-    caret-color: var(--accent);
+    background: radial-gradient(76vw 105vh at 80% 2%, var(--peak) 0, transparent 72%),
+      radial-gradient(72vw 90vh at 10% 104%, var(--glow) 0, transparent 70%),
+      linear-gradient(var(--night) 0 0) var(--peak);
+    accent-color: var(--good);
+    caret-color: var(--good);
+  }
+  input:is([type=checkbox], [type=radio]) {
+    appearance: none; display: grid; flex-shrink: 0; place-content: center; width: 1.125rem; height: 1.125rem;
+    border: 1px solid var(--muted); border-radius: 5px; background: var(--well); transition: background-color 120ms, border-color 120ms;
+    &[type=radio] { border-radius: 50%; }
+    &::before { content: ""; width: 0.625rem; height: 0.625rem; background: var(--on-accent); scale: 0; transition: scale 120ms; clip-path: polygon(14% 47%, 4% 58%, 39% 92%, 97% 20%, 85% 10%, 38% 70%); }
+    &[type=radio]::before { width: 0.375rem; height: 0.375rem; border-radius: 50%; clip-path: none; }
+    &:checked { background: var(--good); border-color: var(--good); &::before { scale: 1; } }
+    &:disabled { opacity: 0.5; }
+    @media (forced-colors: active) { appearance: auto; }
   }
   button:not(:disabled), summary, select, label:has(input) { cursor: pointer; }
 }
-::selection { background: var(--accent); color: var(--on-accent); }
-::placeholder { color: var(--muted); opacity: 1; }
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+select option { background: #1f2042; }
+::selection { background: var(--good); color: var(--on-accent); }
+::placeholder { color: var(--faint); opacity: 1; }
+:focus-visible { outline: 2px solid var(--good); outline-offset: 2px; }
 
 @utility link {
-  color: var(--accent);
+  color: var(--ink);
   text-decoration: underline;
-  text-decoration-color: color-mix(in oklch, var(--accent) 40%, transparent);
+  text-decoration-color: color-mix(in oklch, var(--good) 65%, transparent);
   text-underline-offset: 3px;
   &:hover { text-decoration-color: currentColor; }
 }
 /* Drawn, not text, so it is never read out or copied. */
 [data-initial]::before { content: attr(data-initial); }
 /* Rows off screen skip layout and paint, which keeps several hundred of them fast. */
-@utility lazy-row { content-visibility: auto; contain-intrinsic-size: auto 77px; }
+@utility lazy-row { content-visibility: auto; contain-intrinsic-size: auto 82px; }
 
 /* Where a dragged row would land. */
-[data-drop]::after { content: ""; position: absolute; inset-inline: 0; top: -1px; height: 2px; background: var(--accent); }
+[data-drop]::after { content: ""; position: absolute; inset-inline: 0; top: -1px; height: 2px; background: var(--good); }
 [data-drop=after]::after { top: auto; bottom: -1px; }
+/* A group inside a panel is set into it. Glass is never stacked on glass. */
+.glass .glass { background: var(--well); border-color: transparent; box-shadow: none; }
+/* Panels, and the few surfaces that float over content. Only those blur, and only while they are open. */
+@utility glass { background: var(--surface); border: 1px solid var(--edge); box-shadow: var(--shadow-panel); }
+@utility glass-float { background: var(--float); border: 1px solid var(--edge); box-shadow: var(--shadow-float); backdrop-filter: blur(20px) saturate(1.3); }
+/* A selected row or choice. Its quieter text is lit too, so it stays readable. */
+@utility lit { background: var(--wash); --muted: #eef0fb; }
+@utility pop {
+  transition: opacity 140ms, scale 140ms;
+  &[data-starting-style], &[data-ending-style] { opacity: 0; scale: 0.97; }
+}
+@keyframes reveal { from { opacity: 0; translate: 0 6px; } }
+@keyframes keep { from { scale: 0.8; } }
+
+/* The desktop window has no title bar of its own on a Mac: the field reaches its edge, and these parts move it. */
+.drag { app-region: drag; }
+[data-frameless] .window-buttons { padding-top: 3rem; }
+@media (prefers-reduced-transparency: reduce) { :root { --surface: #1c1e42; --float: #1f2042; } }
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }

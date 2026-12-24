@@ -20,7 +20,9 @@ export async function start({ app, dialog, BrowserWindow, shell }, port = 43127)
   const window = new BrowserWindow({
     width: 1360, height: 880, minWidth: 420, minHeight: 560,
     // Shown until the page paints, so the window never flashes white.
-    backgroundColor: '#0d110f',
+    backgroundColor: '#0d1020',
+    // The colour field fills the whole window on a Mac. The page leaves room for the window buttons.
+    ...process.platform === 'darwin' && { titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 32, y: 32 } },
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true }
   });
   function focus() {

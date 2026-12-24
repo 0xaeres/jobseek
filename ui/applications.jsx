@@ -8,14 +8,14 @@ import { Input } from './components/input'
 import { Select } from './components/select'
 import { applicationStep } from './next'
 import { Empty, Loading, Monogram, Page, Problem } from './parts'
-import { api, applications, changeJob, useResource } from './state'
-import { day, followUp, inDays } from './text'
+import { api, applications, changeJob, jobs, useResource, useStore } from './state'
+import { companyName, day, followUp, inDays } from './text'
 import { cn } from './utils'
 
 const open = { draft: 'Draft', applied: 'Applied', interviewing: 'Interviewing', offer: 'Offer' }
 const closed = { rejected: 'Rejected', closed: 'Closed' }
 export const openStatuses = Object.keys(open)
-const names = { ...open, ...closed }
+export const names = { ...open, ...closed }
 // Further along is stronger, so progress reads without a legend.
 const looks = { draft: 'outline', applied: 'secondary', interviewing: 'default', offer: 'solid', rejected: 'outline', closed: 'outline' }
 export const StatusBadge = ({ status }) => <Badge variant={looks[status]}>{names[status]}</Badge>
@@ -42,6 +42,8 @@ export const since = app => `${verbs[app.status]} ${day(app.statusAt)}`
 
 export function Applications() {
   const { data, error } = useResource(applications)
+  // The list is ranked, so the first saved role is the strongest.
+  const kept = useStore(jobs).latest?.find(job => job.saved && !job.applied && job.status !== 'closed')
   const [message, setMessage] = useState({})
   async function update(app, changes, text) {
     setMessage({})
@@ -54,14 +56,15 @@ export function Applications() {
   const finished = [...group('rejected'), ...group('closed')]
   const rows = list => <Card as="ul" className="mt-3 divide-y">{list.map(app => <Row key={app.slug} app={app} setStatus={status => update(app, ...statusChange(app, status))}
     setDate={date => update(app, ...dateChange(date))}/>)}</Card>
-  return <Page title="Applications" actions={<a href="#/applications/new" className={buttonVariants()}><Plus/>New application</a>}>
+  return <Page title="Applications" actions={<a href="#/applications/new" className={buttonVariants({ variant: data?.length === 0 ? 'outline' : 'default' })}><Plus/>New application</a>}>
     <div className="-mt-4 mb-4 min-h-5 text-sm text-muted-foreground">
       {message.error ? <Problem>{message.error}</Problem> : <p role="status">{message.text}</p>}
     </div>
     {error && <div className="mb-6"><Problem retry={applications.load}>{error}</Problem></div>}
     {!data ? !error && <Loading label="Loading applications" className="h-14"/>
-      : data.length === 0 ? <Empty icon={Files} title="No applications yet" action={<a href="#/jobs" className={buttonVariants()}>Go to Jobs<ArrowRight/></a>}>
-        Open a role in Jobs and choose Tailor application. Jobseek drafts a resume copy, a cover letter and an email for you to review.</Empty>
+      : data.length === 0 ? <Empty icon={Files} title={kept ? `Start with ${kept.title} at ${companyName(kept.company)}` : 'No applications yet'}
+        action={<a href={kept ? '#/applications/new/' + kept.id : '#/jobs'} className={buttonVariants()}>{kept ? 'Tailor application' : 'Go to Jobs'}<ArrowRight/></a>}>
+        {kept ? 'It is the strongest role you saved.' : 'Open a role in Jobs and choose Tailor application.'} Jobseek drafts a resume copy, a cover letter and an email for you to review.</Empty>
       : <div className="grid gap-10">
         {Object.entries(open).map(([status, label]) => {
           const list = group(status)

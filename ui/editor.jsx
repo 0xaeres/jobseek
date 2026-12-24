@@ -143,7 +143,7 @@ function Workspace({ slug, doc, prefs }) {
   const removed = notice?.resume === resume && notice
   const nothing = readable && !Object.values(resume.basics ?? {}).some(value => text(value).trim()) && !sections.some(([key]) => resume[key]?.length)
   return <main className="flex h-full flex-col">
-    <header className="flex h-16 shrink-0 items-center gap-2 border-b px-4 sm:px-6">
+    <header className="flex h-17 shrink-0 items-center gap-2 px-4 sm:px-6">
       {slug && <a href={owner ? '#/resume' : `#/applications/${slug}/resume`} className={cn(buttonVariants({ variant: 'ghost' }), '-ml-2 max-xl:w-8 max-xl:px-0')} title={owner ? 'Master resume' : 'Back to application'}><ArrowLeft/><span className="max-xl:sr-only">{owner ? 'Master resume' : 'Back to application'}</span></a>}
       <h1 className="min-w-0 truncate text-xl font-semibold tracking-tight" title={title}>{title}</h1>
       <span role="status" className="ml-1 shrink-0 text-sm text-muted-foreground">{states[state]}</span>
@@ -156,12 +156,12 @@ function Workspace({ slug, doc, prefs }) {
     <p role="status" className="sr-only">{said}</p>
     {!readable ? <div className="max-w-[68ch] p-6 sm:p-8"><Problem retry={doc.load}>Your resume could not be read, so editing is off to protect it. {problem}</Problem></div> : <>
       <div role="group" aria-label="Show" className="flex shrink-0 gap-0.5 border-b px-4 py-2 sm:px-5 rail:hidden">
-        {[['edit', 'Edit'], ['preview', 'Preview']].map(([key, label]) => <Button key={key} variant="ghost" size="sm" aria-pressed={pane === key} onClick={() => setPane(key)} className="aria-pressed:bg-input">{label}</Button>)}
+        {[['edit', 'Edit'], ['preview', 'Preview']].map(([key, label]) => <Button key={key} variant="ghost" size="sm" aria-pressed={pane === key} onClick={() => setPane(key)} className="aria-pressed:bg-wash">{label}</Button>)}
       </div>
-      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] rail:grid-cols-[minmax(0,11fr)_minmax(0,12fr)]">
-        <section aria-label="Editor" className={cn('flex min-h-0 flex-col rail:border-r', pane !== 'edit' && 'max-rail:hidden')}>
+      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] rail:grid-cols-[minmax(0,11fr)_minmax(0,12fr)] rail:pr-4 rail:pb-4">
+        <section aria-label="Editor" className={cn('flex min-h-0 flex-col', pane !== 'edit' && 'max-rail:hidden')}>
           {/* Closed while the file is read or replaced, so nothing typed can undo that. */}
-          <div inert={held || loading} className="min-h-0 flex-1 overflow-y-auto px-4 pt-6 pb-20 sm:px-6">
+          <div inert={held || loading} className="min-h-0 flex-1 overflow-y-auto px-4 pt-2 pb-20 sm:px-6">
             {state === 'failed' && <div className="mb-5"><SaveFailed doc={doc} error={error}/></div>}
             <Belongs owner={owner} master={!slug} prefs={prefs}/>
             <Guide resume={resume} slug={slug} prefs={prefs} reveal={reveal} empty={nothing}/>
@@ -190,7 +190,7 @@ function Belongs({ owner, master, prefs }) {
 function Guide({ resume, slug, prefs, reveal, empty }) {
   const next = unfinished(resume)
   if (!next && (slug || !prefs || prefs.chosen)) return null
-  return <Card as="section" aria-label="Next step" className="mb-7 flex flex-wrap items-center justify-between gap-x-5 gap-y-3 border-primary/35 bg-wash px-5 py-4">
+  return <Card as="section" aria-label="Next step" className="mb-7 flex flex-wrap items-center justify-between gap-x-5 gap-y-3 px-5 py-4">
     <div className="min-w-0 flex-1 basis-56"><p className="font-medium">{next ? next.title : 'Your resume is ready'}</p>
       <p className="mt-0.5 text-sm text-foreground/80">{empty ? 'This resume is empty. The page beside it follows as you type.' : next ? next.why : 'Next, say what you are looking for and Jobseek ranks roles against it.'}</p></div>
     {next ? <Button variant="outline" onClick={() => reveal(next.path)}>Go there</Button> : <a href="#/jobs" className={buttonVariants()}>Choose preferences<ArrowRight/></a>}

@@ -115,7 +115,7 @@ function Steps({ app, doc, resume, update }) {
 
       <Step {...step(1)} title="Why them" summary={facts[chosenFinding]?.fact || angle || 'Optional. One detail makes the email specific'} help="Open with one fact about their product, or your own note.">
         {facts.length > 0 && <fieldset><legend className="sr-only">Opening fact</legend><div className="divide-y rounded-lg border">
-          {[...facts.entries(), [null, null]].map(([i, fact]) => <label key={i} className="flex gap-3 px-4 py-3 wrap-anywhere has-checked:bg-wash">
+          {[...facts.entries(), [null, null]].map(([i, fact]) => <label key={i} className="flex gap-3 px-4 py-3 wrap-anywhere has-checked:lit">
             <input type="radio" name="fact" className="mt-1 shrink-0" checked={chosenFinding === i} onChange={() => doc.change({ chosenFinding: i })}/>
             <span>{fact ? <>{fact.fact} <span className="text-muted-foreground"><Source href={fact.source} date={fact.date}/></span></> : 'No fact. Use my note or the posting.'}</span></label>)}
         </div></fieldset>}
@@ -152,7 +152,7 @@ function Steps({ app, doc, resume, update }) {
 }
 
 function Email({ from, to, subject, text, file }) {
-  return <div className="rounded-xl border bg-card p-5 wrap-anywhere sm:p-6">
+  return <div className="glass rounded-xl p-5 wrap-anywhere sm:p-6">
     <h3 className="text-xl font-semibold">{subject}</h3>
     <dl className="mt-3 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5 border-b pb-3 text-sm"><dt className="text-muted-foreground">From</dt><dd>{from}</dd><dt className="text-muted-foreground">To</dt><dd>{to}</dd></dl>
     <p className="max-w-[68ch] py-4 leading-[1.6] whitespace-pre-wrap">{text}</p>

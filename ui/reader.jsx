@@ -7,7 +7,7 @@ import { openDocument } from './document'
 import { Loading, MatchBadge, Monogram, Problem, Skeleton, TaskStatus } from './parts'
 import { blocks } from './posting'
 import { ResumeInUse } from './profiles'
-import { about, api, navigate, preferences, profileOf, providers, run, useProvider, useStore, useTask } from './state'
+import { about, api, navigate, preferences, profileOf, providers, reading, run, useProvider, useStore, useTask } from './state'
 import { age, companyName, day, httpsUrl, payLabel, sentence, whereabouts } from './text'
 
 const parts = [['role', 'Role', 30], ['skills', 'Skills', 25], ['experience', 'Experience', 15], ['geography', 'Location', 12], ['employer', 'Employer', 10], ['freshness', 'Freshness', 8]]
@@ -35,6 +35,7 @@ export function Reader({ id, job, started, onSave, onDismiss }) {
     return () => { current = false }
   }
   // Read again after a check, because the resume may have changed while it ran.
+  useEffect(() => { reading.set(id); return () => reading.set('') }, [id])
   useEffect(load, [id, profile, task.value])
   // Another window may have changed the resume.
   useEffect(() => { addEventListener('focus', load); return () => removeEventListener('focus', load) }, [id, profile])
@@ -48,7 +49,7 @@ export function Reader({ id, job, started, onSave, onDismiss }) {
     : <Loading label="Loading the role" className="h-20" rows={4}/>}</div>
 
   const pay = [role.payFit && payLabel(role.payFit), role.pay && payText(role.pay)].filter(Boolean).join(': ')
-  const facts = [[MapPin, whereabouts(role.location) || 'Location not given'], [Laptop, workplaces[role.workplace]], [CalendarDays, role.date ? `Posted ${day(role.date)}, ${age(role.date).toLowerCase()}` : 'Date not given'], [Banknote, pay]].filter(([, text]) => text)
+  const facts = [[MapPin, whereabouts(role.location) || 'Location not given'], [Laptop, workplaces[role.workplace]], [CalendarDays, role.date ? [...new Set(['Posted ' + day(role.date), age(role.date) === day(role.date) ? '' : age(role.date).toLowerCase()])].filter(Boolean).join(', ') : 'Date not given'], [Banknote, pay]].filter(([, text]) => text)
   const warnings = [role.status === 'closed' && 'This role is no longer on the job board.', role.status === 'unknown' && 'This role has not been confirmed in the last day. Open the original posting before you apply.',
     role.eligibility === 'uncertain' && 'Check that it accepts applicants in India.',
     full?.summaryOnly && 'This is only a summary. Jobseek could not read the full posting.'].filter(Boolean)
@@ -65,7 +66,7 @@ export function Reader({ id, job, started, onSave, onDismiss }) {
       <div className="mt-6 flex flex-wrap items-center gap-2">
         {started ? <a href={'#/applications/' + started.slug} className={buttonVariants({ size: 'lg' })}>Open your application<ArrowRight/></a>
           : <Button size="lg" onClick={() => navigate('applications/new/' + id)}>Tailor application<ArrowRight/></Button>}
-        <Button variant="outline" size="icon-lg" aria-pressed={!!role.saved} aria-label={role.saved ? 'Saved' : 'Save'} title={role.saved ? 'Saved. Click to remove (s)' : 'Save for later (s)'} className="aria-pressed:text-primary" onClick={() => onSave(role)}>{role.saved ? <BookmarkCheck/> : <Bookmark/>}</Button>
+        <Button variant="outline" size="icon-lg" aria-pressed={!!role.saved} aria-label={role.saved ? 'Saved' : 'Save'} title={role.saved ? 'Saved. Click to remove (s)' : 'Save for later (s)'} className="aria-pressed:text-primary" onClick={() => onSave(role)}>{role.saved ? <BookmarkCheck className="animate-keep"/> : <Bookmark/>}</Button>
         <Button variant="outline" size="icon-lg" aria-label="Dismiss" title="Dismiss (x)" onClick={() => onDismiss(role)}><X/></Button>
       </div>
       {error && <div className="mt-4"><Problem retry={load}>{problem}</Problem></div>}
@@ -99,7 +100,7 @@ export function Reader({ id, job, started, onSave, onDismiss }) {
         </CardContent></Card>}
         <section aria-label="Posting" className="text-[0.9375rem] leading-[1.6] wrap-anywhere">
           {!posting ? !error && <div className="grid gap-3" aria-busy="true">{['w-1/3', 'w-full', 'w-11/12', 'w-full', 'w-2/3', 'w-full', 'w-5/6'].map((w, i) => <Skeleton key={i} className={'h-4 ' + w}/>)}</div>
-            : posting.length ? <Blocks posting={posting}/>
+            : posting.length ? <div className="animate-reveal"><Blocks posting={posting}/></div>
             : <p className="text-muted-foreground">The job board gave no description. Open the original posting to read it.</p>}
         </section>
       </div>

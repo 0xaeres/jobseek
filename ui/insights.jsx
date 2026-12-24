@@ -44,7 +44,7 @@ export function Insights() {
       {groups.map(([kind, title, help]) => <Group key={kind} title={title} help={help} skills={skills.filter(s => s.suggestion === kind)} chosen={chosen} toggle={toggle}/>)}
       {shown.length > 0 && <details><summary className="text-lg font-semibold">Already shown in your resume <span className="font-normal text-muted-foreground tabular-nums">{shown.length}</span></summary>
         <Card as="ul" className="mt-4 divide-y">{shown.map(skill => <Skill key={skill.skill} skill={skill}/>)}</Card></details>}
-      <section aria-label="Next steps" className="sticky bottom-0 -mx-2 max-h-[60vh] overflow-y-auto border-t bg-background px-2 py-5">
+      <section aria-label="Next steps" className="sticky bottom-4 z-10 glass-float rounded-xl px-5 py-4 max-h-[60vh] overflow-y-auto">
         <div className="flex flex-wrap items-center gap-3">
           <Button disabled={!chosen.length || task.running} onClick={() => plan(provider)}>Plan next steps with {providers[provider]}</Button>
           <p role="status" className="text-sm text-muted-foreground">{chosen.length ? `${chosen.length} of 3 chosen` : 'Choose up to three skills above.'}</p>
@@ -71,7 +71,7 @@ const capital = text => text[0].toUpperCase() + text.slice(1)
 
 function Skill({ skill: { skill, share, companies, related, evidence, support, examples }, chosen, toggle }) {
   const checked = chosen?.includes(skill)
-  return <li className="grid gap-x-6 gap-y-3 px-5 py-4 transition-colors has-[label_input:checked]:bg-wash first:rounded-t-xl last:rounded-b-xl md:grid-cols-[minmax(0,1fr)_auto]">
+  return <li className="grid gap-x-6 gap-y-3 px-5 py-4 transition-colors has-[label_input:checked]:lit first:rounded-t-xl last:rounded-b-xl md:grid-cols-[minmax(0,1fr)_auto]">
     <div className="min-w-0 wrap-anywhere">
       {toggle ? <label className="flex items-center gap-2.5 text-base font-medium">
         <input type="checkbox" className="size-4 disabled:cursor-not-allowed" checked={checked} disabled={!checked && chosen.length === 3} onChange={() => toggle(skill)}/>{capital(skill)}</label>

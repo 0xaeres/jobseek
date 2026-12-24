@@ -43,7 +43,7 @@ export function today({ draft, prefs, apps = [], roles = [] }, now = new Date())
   // Focused, then general, then senior. A senior role is offered only when nothing else is left.
   const tier = job => job.senior ? 2 : job.focus ? 0 : 1
   const unread = fresh.filter(job => !job.saved).sort((a, b) => tier(a) - tier(b) || !a.focus - !b.focus)
-  const best = unread.filter(job => job.senior === unread[0].senior).slice(0, 3)
+  const best = unread.filter(job => job.senior === unread[0].senior).slice(0, 8)
   const [first] = best
   if (first?.senior) steps.push({ key: 'read', kind: 'read', place: 'general', title: `Read a senior role, at ${companyName(first.company)}`, about: first.title, why: 'Only senior roles are left. This one asks for at least 2 more years than your resume shows.', action: 'Read the role', href: 'jobs/' + first.id })
   else if (first?.focus) steps.push({ key: 'read', kind: 'read', title: `Read your best match, at ${companyName(first.company)}`, about: first.title, why: 'It ranks highest against your resume and preferences. Save it, start an application or dismiss it.', action: 'Read the role', href: 'jobs/' + first.id })

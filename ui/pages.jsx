@@ -70,7 +70,7 @@ export function Pages({ resume, onPick }) {
     setReady(true)
   }
   const tall = pages * (height + gap) - gap
-  return <section aria-label="Preview" className="flex h-full flex-col bg-rail">
+  return <section aria-label="Preview" className="glass flex h-full flex-col rounded-xl">
     <p className="flex min-h-10 shrink-0 items-center px-5 text-sm text-muted-foreground tabular-nums sm:px-8"><span><span className="font-medium text-foreground">{count(pages, 'page')}</span>{pages > 1 && `. About ${count(over, 'line')} run${over === 1 ? 's' : ''} past the first page.`}</span></p>
     <div className="min-h-0 flex-1 overflow-y-auto px-5 pt-1 pb-8 sm:px-8">
       <div ref={box} className="mx-auto max-w-[794px]" style={{ height: tall * scale }}>

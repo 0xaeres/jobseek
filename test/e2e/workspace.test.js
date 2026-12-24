@@ -128,6 +128,41 @@ test('Fit check names the assistant, runs while the user moves on, and offers th
   assert.equal(await page.evaluate(() => localStorage.provider), 'codex');
 });
 
+test('A fit check that ends while another view is open says so in the sidebar and leads back to it', async t => {
+  const { page, base, assistant } = await workspace(t, browser);
+  await openJobs(page, base);
+  assistant('claude', 'reply', { met: [], gaps: ['No Python work shown'], dealBreakers: [], verdict: 'stretch' });
+  await page.route('**/assess*', async route => { await new Promise(resolve => setTimeout(resolve, 800)); await route.continue(); });
+  const running = page.getByRole('link', { name: 'Checking your fit' }), ready = page.getByRole('link', { name: 'Fit check ready' });
+  await reader(page).getByRole('button', { name: 'Check my fit with Claude Code' }).click();
+  await reader(page).getByText(/^Checking your fit with/).waitFor();
+  assert.equal(await running.count(), 0);
+  await page.getByRole('link', { name: 'Settings' }).click();
+  await running.waitFor();
+  await ready.click();
+  await reader(page).getByRole('heading', { name: 'A stretch, but possible' }).waitFor();
+  await page.getByRole('link', { name: 'Settings' }).click();
+  await page.getByRole('heading', { name: 'Settings', exact: true }).waitFor();
+  assert.equal(await ready.count(), 0);
+});
+
+test('Every dismissed role can come back, the last one first', async t => {
+  const { page, base } = await workspace(t, browser);
+  await openJobs(page, base);
+  const total = await rows(page).count(), first = await heading(page).innerText();
+  await page.keyboard.press('x');
+  await page.getByText('Dismissed ' + first).waitFor();
+  const second = await heading(page).innerText();
+  await page.keyboard.press('x');
+  await page.getByText(`Dismissed ${second} and 1 more`).waitFor();
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await page.getByText('Dismissed ' + first).waitFor();
+  assert.equal(await heading(page).innerText(), second);
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await page.waitForFunction(n => document.querySelectorAll('[role=option]').length === n, total);
+  assert.equal(await page.getByRole('button', { name: 'Undo' }).count(), 0);
+});
+
 test('Tailor opens a new application page with the posting filled in', async t => {
   const { page, base } = await workspace(t, browser);
   await openJobs(page, base);
@@ -376,7 +411,8 @@ test('The score table is closed until asked for, so the posting starts sooner', 
   const why = reader(page).getByRole('complementary', { name: 'Why it ranks here' });
   assert.match(await why.innerText(), /The role matches/);
   assert.equal(await why.getByRole('row').count(), 0);
-  const top = async () => (await reader(page).getByRole('region', { name: 'Posting' }).boundingBox()).y;
+  // Measured from the top of the role, because the click may scroll it.
+  const top = async () => (await reader(page).getByRole('region', { name: 'Posting' }).boundingBox()).y - (await reader(page).locator('article').boundingBox()).y;
   const closed = await top();
   await why.locator('summary').click();
   assert.equal(await why.getByRole('row').count(), 7);

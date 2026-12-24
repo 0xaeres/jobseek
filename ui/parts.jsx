@@ -54,7 +54,7 @@ export function Offline({ children }) {
 }
 
 export function Page({ title, actions, wide, help, children }) {
-  return <main className={cn('mx-auto w-full px-5 pt-9 pb-20 sm:px-10', wide ? 'max-w-[1240px]' : 'max-w-[960px]')}>
+  return <main className={cn('mx-auto w-full px-5 pt-8 pb-20 sm:px-8', wide ? 'max-w-[1240px]' : 'max-w-[1000px]')}>
     <header className="mb-8 flex min-h-9 flex-wrap items-center justify-between gap-x-6 gap-y-3">
       <div className="min-w-0"><h1 className="text-2xl font-semibold tracking-tight text-balance">{title}</h1>{help && <p className="mt-1.5 max-w-[68ch] text-muted-foreground tabular-nums">{help}</p>}</div>{actions}
     </header>
@@ -68,8 +68,11 @@ export const Monogram = ({ name, className }) => <span aria-hidden="true" classN
 const bands = { strong: ['Strong', 'default'], possible: ['Possible', 'secondary'], stretch: ['Stretch', 'outline'] }
 export const MatchBadge = ({ job, long }) => <Badge variant={bands[job.band][1]}>{bands[job.band][0]}{long && ' match'} {job.score}</Badge>
 
+// The score set large, so a list can be compared by eye. Weaker matches are quieter.
+export const Score = ({ job, className }) => <span className={cn('shrink-0 text-xs whitespace-nowrap tabular-nums', job.band === 'stretch' ? 'text-muted-foreground' : 'text-foreground', className)}>{bands[job.band][0]} <span className={cn('ml-0.5 text-xl leading-none tracking-tight', job.band === 'strong' ? 'font-semibold' : 'font-normal')}>{job.score}</span></span>
+
 export function Empty({ icon: Icon, title, children, action }) {
-  return <div className="grid justify-items-center gap-2 rounded-xl border border-dashed px-6 py-14 text-center">
+  return <div className="grid justify-items-center gap-2 glass rounded-xl px-6 py-14 text-center">
     <span className="mb-2 grid size-11 place-items-center rounded-xl bg-raised text-muted-foreground"><Icon size={22}/></span>
     <h2 className="text-lg font-semibold">{title}</h2>
     <p className="max-w-[52ch] text-muted-foreground">{children}</p>
@@ -82,20 +85,20 @@ export function Choice({ label, options, value, onChange }) {
     <label key={key} className={chip}>
       <input type="radio" name={label} checked={value === key} onChange={() => onChange(key)}/>{text}</label>)}</div></fieldset>
 }
-export const chip = 'flex h-9 items-center gap-2 rounded-md border border-input bg-background px-3 text-sm transition-colors hover:bg-raised has-checked:border-primary has-checked:bg-wash has-checked:font-medium'
+export const chip = 'flex h-9 items-center gap-2 rounded-lg border border-input bg-well px-3 text-sm transition-colors hover:bg-raised has-checked:border-primary has-checked:lit has-checked:font-medium'
 
 // `items` are [path, text, current, icon].
 export function Tabs({ label, items, className }) {
-  return <nav aria-label={label} className={cn('flex gap-1 rounded-lg bg-raised/60 p-1', className)}>{items.map(([path, text, here, icon]) =>
+  return <nav aria-label={label} className={cn('flex gap-1 rounded-[14px] bg-well p-1', className)}>{items.map(([path, text, here, icon]) =>
     <a key={path} href={'#/' + path} aria-current={here ? 'page' : undefined}
-      className={cn('flex h-8 items-center gap-2 rounded-md px-3 text-sm font-medium whitespace-nowrap transition-colors', here ? 'bg-input text-foreground' : 'text-muted-foreground hover:text-foreground')}>{icon}{text}</a>)}
+      className={cn('flex h-8 items-center gap-2 rounded-[10px] px-3 text-sm font-medium whitespace-nowrap transition-colors', here ? 'bg-wash text-foreground' : 'text-muted-foreground hover:text-foreground')}>{icon}{text}</a>)}
   </nav>
 }
 
 // A segmented filter. `options` are [key, text, count].
 export function Segments({ label, options, value, onChange, className }) {
-  return <div role="group" aria-label={label} className={cn('flex w-fit gap-0.5 rounded-lg bg-raised/60 p-0.5', className)}>{options.map(([key, text, n]) =>
-    <Button key={key} variant="ghost" size="sm" aria-pressed={value === key} onClick={() => onChange(key)} className="px-2.5 text-muted-foreground aria-pressed:bg-input aria-pressed:text-foreground">
+  return <div role="group" aria-label={label} className={cn('flex w-fit gap-0.5 rounded-lg bg-well p-0.5', className)}>{options.map(([key, text, n]) =>
+    <Button key={key} variant="ghost" size="sm" aria-pressed={value === key} onClick={() => onChange(key)} className="px-2.5 text-muted-foreground aria-pressed:bg-wash aria-pressed:text-foreground">
       {text}{n !== undefined && <> <span className="font-normal tabular-nums">{n}</span></>}</Button>)}</div>
 }
 
@@ -119,7 +122,7 @@ export function Ask({ open, onClose, title, action, variant = 'destructive', dis
 
 // One line about the last action, with a way back.
 export function Notice({ error, children, undo, close }) {
-  return <div role={error ? 'alert' : 'status'} className="flex shrink-0 items-center gap-2 border-t bg-card py-2 pr-2 pl-4 text-sm">
+  return <div role={error ? 'alert' : 'status'} className="glass-float m-3 flex shrink-0 animate-reveal items-center gap-2 rounded-[14px] py-2 pr-2 pl-4 text-sm">
     <span className="min-w-0 flex-1 truncate" title={error}>{error ?? children}</span>
     {undo && <Button variant="outline" size="sm" onClick={undo}>Undo</Button>}
     <Button variant="ghost" size="icon-sm" aria-label="Close message" onClick={close}><X/></Button>

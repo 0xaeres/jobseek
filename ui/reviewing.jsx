@@ -154,7 +154,7 @@ function Reply({ id, item }) {
     </div>
     </div>
 
-    <div className="sticky bottom-0 z-10 -mx-1 mt-8 border-t bg-background px-1 py-4">
+    <div className="sticky bottom-4 z-10 glass-float rounded-xl px-5 py-4 mt-8">
       {state.error && <div className="mb-3"><Problem>{state.error}</Problem></div>}
       {question && item.answer.trim() && !task.running && <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-caution"><p>Your answer is not in the draft yet.</p><Button variant="outline" size="sm" onClick={() => ask(id, provider)}>Use my answer</Button></div>}
       <div className="flex flex-wrap items-center gap-2">
