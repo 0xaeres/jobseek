@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useState } from 'react'
-import { ArrowLeft, ArrowRight, BellRing, Circle, CircleAlert, CircleCheck, Clock, Copy, ExternalLink as Out, PencilLine, Sparkles, Trash2 } from 'lucide-react'
+import { ArrowLeft, ArrowRight, BellRing, Circle, CircleAlert, CircleCheck, CircleDashed, Clock, Copy, ExternalLink as Out, PencilLine, Sparkles, Trash2 } from 'lucide-react'
 import { changeApplication, dateChange, FollowUp, Said, since, Status, statusChange, undoDate } from './applications'
 import { Badge } from './components/badge'
 import { Button, buttonVariants } from './components/button'
@@ -18,6 +18,8 @@ import { and, count, httpsUrl, inDays } from './text'
 import { cn } from './utils'
 import { Writing } from './writing'
 
+const letterLength = [180, 240]
+const short = letter => words(letter) < letterLength[0]
 const tabs = { '': 'Overview', resume: 'Resume', letter: 'Cover letter', outreach: 'Outreach' }
 const states = { editing: 'Editing', saving: 'Saving', saved: 'Saved' }
 
@@ -86,10 +88,10 @@ const written = app => { const { subject, body } = splitEmail(app.outreach); ret
 // Where each document stands, for the tabs.
 function parts(app, noContact) {
   const email = written(app).every(Boolean)
-  return { resume: 'ready', letter: flagged(app, 'letter') ? 'check' : app.letter?.trim() ? 'ready' : 'open',
+  return { resume: 'ready', letter: flagged(app, 'letter') ? 'check' : app.letter?.trim() ? short(app.letter) ? 'short' : 'ready' : 'open',
     outreach: noContact || app.lastSent ? 'ready' : flagged(app, 'outreach') ? 'check' : email && app.recipient ? 'ready' : 'open' }
 }
-const marks = { ready: [CircleCheck, 'text-good', 'Ready'], check: [CircleAlert, 'text-caution', 'Needs attention'], open: [Circle, 'text-muted-foreground', 'Not started'] }
+const marks = { ready: [CircleCheck, 'text-good', 'Ready'], check: [CircleAlert, 'text-caution', 'Needs attention'], short: [CircleDashed, 'text-muted-foreground', 'Shorter than usual'], open: [Circle, 'text-muted-foreground', 'Not started'] }
 function Mark({ state }) {
   const [Icon, colour] = marks[state]
   return <Icon size={14} aria-hidden="true" className={'shrink-0 ' + colour}/>
@@ -123,7 +125,7 @@ function Overview({ app, doc, resume, noContact, update }) {
   const email = subject && body
   const gaps = app.requirements?.filter(r => r.gap || !r.quote).length ?? 0
   const list = [
-    letter ? ['ready', `Cover letter written, ${count(words(letter), 'word')}`, 'letter'] : ['open', 'No cover letter yet', 'letter'],
+    letter ? [short(letter) ? 'short' : 'ready', `Cover letter written, ${count(words(letter), 'word')}`, 'letter'] : ['open', 'No cover letter yet', 'letter'],
     ...inLetter + inEmail ? [['check', `${count(inLetter + inEmail, 'claim')} to check: ${and([inLetter && `${inLetter} in the letter`, inEmail && `${inEmail} in the email`].filter(Boolean))}`, inLetter ? 'letter' : 'outreach']] : [],
     ...noContact ? [['ready', 'No email needed. This posting asks applicants not to make direct contact', 'outreach']] : [
       app.recipient ? ['ready', `Recipient: ${app.recipient}`, 'outreach'] : ['open', 'No recipient yet', 'outreach'],
@@ -195,7 +197,7 @@ function Letter({ slug, meta, doc, version, noContact }) {
         <Download href={`/api/variants/${slug}/letter.pdf`} before={doc}>Download PDF</Download>
         <span role="status" className="text-sm text-muted-foreground">{copied}</span>
       </div>
-      <Writing id={id} label="Cover letter" rows={16} value={meta.letter ?? ''} onChange={letter => { setCopied(''); doc.change({ letter }) }} claims={claims} onConfirm={claim => doc.confirm(claim)} target={[180, 240]}/>
+      <Writing id={id} label="Cover letter" rows={16} value={meta.letter ?? ''} onChange={letter => { setCopied(''); doc.change({ letter }) }} claims={claims} onConfirm={claim => doc.confirm(claim)} target={letterLength}/>
     </div>
     <Paper src={`/api/variants/${slug}/letter`} title="Cover letter preview" version={version}/>
   </div>

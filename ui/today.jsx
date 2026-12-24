@@ -5,7 +5,7 @@ import { Card } from './components/card'
 import { Badge } from './components/badge'
 import { Loading, Monogram, Page, Problem, Score } from './parts'
 import { Activity } from './jobs'
-import { today } from './next'
+import { applicationStep, today } from './next'
 import { Switcher, useCurrentRanking } from './profiles'
 import { useReview } from './review'
 import { applications, useJobs, useResource } from './state'
@@ -55,7 +55,7 @@ export function Today() {
 // The one thing to do now. Its button is the only white one on the screen.
 function Hero({ step, state, short }) {
   const [due, ...why] = step.why.split(/(?<=\.) /)
-  return <Card as="section" aria-label="Next step" className={cn('@container flex min-h-[340px] flex-1 animate-settle flex-col p-6 sm:p-8', short && '[@media(min-height:1100px)]:max-h-[560px]')}>
+  return <Card as="section" aria-label="Next step" className={cn('@container flex min-h-[340px] flex-1 animate-settle flex-col p-6 sm:p-8', short && '[@media(min-height:1100px)]:min-h-[520px]')}>
     <header className="mb-10 flex items-center gap-3"><Switcher/>{state && <Activity state={state}/>}</header>
     <div className="mt-auto min-w-0 wrap-anywhere">
       <h2 className="max-w-[15em] text-3xl font-semibold tracking-[-0.03em] text-balance @max-[460px]:text-[2.25rem]">{step.title}</h2>
@@ -87,7 +87,8 @@ function Pipeline({ apps, saved }) {
     {apps.length > 0 && <ul className="mt-3 divide-y border-t [@media(max-height:1100px)]:hidden">{apps.slice(0, 6).map(app => {
       const next = followUp(app.followUpAt)
       return <li key={app.slug}><a href={'#/applications/' + app.slug} className="flex items-center gap-4 rounded-lg px-3 py-3 -outline-offset-2! transition-colors hover:bg-muted">
-        <span className="min-w-0 flex-1 truncate">{[app.title, app.company].filter(Boolean).join(', ')}</span>
+        <span className="min-w-0 flex-1"><span className="block truncate">{[app.title, app.company].filter(Boolean).join(', ')}</span>
+          <span className="block truncate text-sm text-muted-foreground">{applicationStep(app).short}</span></span>
         <span className={cn('shrink-0 text-sm', next?.due ? 'text-caution' : 'text-muted-foreground')}>{next?.text ?? names[app.status]}</span></a></li>
     })}</ul>}
   </Card>

@@ -17,7 +17,7 @@ export function applicationStep(app, now = new Date()) {
       why: `Your resume does not back up ${count(letterClaims, 'sentence')} yet. Rewrite or confirm ${letterClaims === 1 ? 'it' : 'them'} before you apply.`, action: 'Check cover letter', href: page('letter') }
     if (emailClaims) return { kind: 'claims', title: `Check the email for ${at(app)}`, short: `Check ${count(emailClaims, 'claim')} in the email`,
       why: `Your resume does not back up ${count(emailClaims, 'sentence')} yet. Rewrite or confirm ${emailClaims === 1 ? 'it' : 'them'} before you send it.`, action: 'Check email', href: page('outreach') }
-    return { kind: 'apply', title: `Apply to ${at(app)}`, short: 'Finish applying', why: `Your resume and cover letter are ready. Download both, apply ${app.jobUrl ? 'on the posting' : 'where you found the role'}, then mark it as applied.`, action: 'Finish applying', href: page() }
+    return { kind: 'apply', title: `Apply to ${at(app)}`, short: 'Finish applying', why: `Your resume and cover letter are written. Read and download both, apply ${app.jobUrl ? 'on the posting' : 'where you found the role'}, then mark it as applied.`, action: 'Finish applying', href: page() }
   }
   if (app.status === 'applied') return next ? { kind: 'wait', resting: true, title: `Waiting to hear from ${at(app)}`, short: next.text, why: `Nothing to do until ${day(app.followUpAt, now)}. Jobseek reminds you then.`, href: page() }
     : { kind: 'date', title: `Set a follow-up date for ${at(app)}`, short: 'Set a follow-up date', why: 'You applied without a reminder. Pick a date so this does not go quiet.', action: 'Set a date', href: page() }
