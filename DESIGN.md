@@ -223,7 +223,7 @@ The app is for desktop windows only. Design for 1360 by 880, the size it opens a
 
 A floating sidebar, 216px wide, holds Today, Jobs, Applications, Resume and Skill insights, with Settings at the bottom. It sits 16px from the window edge. It becomes icons below 900px and a bottom bar below 640px. On a Mac the field fills the whole window, so the sidebar leaves room for the window buttons and empty space at the top moves the window.
 
-Panels on Today, Jobs and Settings sit 16px apart. Cards inside one application sit 24px apart. Panel content has 20 to 24px of space around it. Pages are at most 1240px wide.
+Pages use one 12-column grid with 16px gutters, the `cols` class. A child fills the row until it gets a `col-span`. Two-part pages split 7 and 5. From 1920px (`wide`), Settings splits 5, 4 and 3, an application's overview 5, 4 and 3, and lists 6 and 6. Jobs and the resume editor are split panes, not page grids. Panel content has 20 to 24px of space around it. Pages fill the window. Text keeps its own line length.
 
 - **Today:** the next step in a tall panel with its text and button at the lower left. Up to four more steps and the application counts sit below it. Best matches fill the right side. A tall window gets more rows.
 - **Jobs:** a ranked list beside the reader, each scrolling alone. New roles wait behind a button, so rows never move under the pointer. General titles and senior roles wait behind their own buttons.

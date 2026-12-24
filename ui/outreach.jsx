@@ -86,8 +86,8 @@ function Steps({ app, doc, resume, update }) {
     try { await navigator.clipboard.writeText(outreach); setCopied('Copied.') } catch { setCopied('Select the text and press Cmd or Ctrl and C to copy.') }
   }
 
-  return <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,38%)]">
-    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3">
+  return <div className="cols items-start">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-3 lg:col-span-7">
       <Step {...step(0)} title="Who to write to" summary={recipient || 'No address yet'} help="A founder who hires at a small company, or the hiring manager at a larger one.">
         <div className="grid justify-items-start gap-2">
           <Button variant="outline" disabled={finding.running} className="h-auto min-h-9 max-w-full py-1.5 whitespace-normal" onClick={() => research(provider)}><Search/>Research company and contacts with {providers[provider]}</Button>
@@ -142,7 +142,7 @@ function Steps({ app, doc, resume, update }) {
 
       <Send step={step(3)} fix={i => move(i, open)} app={app} doc={doc} account={account} update={update} subject={subject} body={body}/>
     </div>
-    <aside aria-label="Email preview" className="min-w-0 lg:sticky lg:top-6 lg:self-start">
+    <aside aria-label="Email preview" className="lg:col-span-5 lg:sticky lg:top-6 lg:self-start">
       <h2 className="mb-3 text-lg font-semibold">As they will see it</h2>
       <Email from={account?.email || 'The Gmail account you send from'} to={recipient || 'No address yet'} subject={subject || 'No subject yet'} text={body || 'Your message appears here.'}
         file={account?.email ? attachment(name) : null}/>

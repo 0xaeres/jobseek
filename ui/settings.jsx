@@ -13,24 +13,24 @@ import { companyName, count } from './text'
 
 const sources = { greenhouse: 'Greenhouse', lever: 'Lever', ashby: 'Ashby' }
 
-function Section({ title, help, children }) {
-  return <Card as="section" aria-label={title}><CardHeader><CardTitle>{title}</CardTitle><CardDescription className="wrap-anywhere">{help}</CardDescription></CardHeader><CardContent>{children}</CardContent></Card>
+function Section({ title, help, className, children }) {
+  return <Card as="section" aria-label={title} className={className}><CardHeader><CardTitle>{title}</CardTitle><CardDescription className="wrap-anywhere">{help}</CardDescription></CardHeader><CardContent>{children}</CardContent></Card>
 }
 
 export function Settings() {
   const { data: prefs, error } = useResource(preferences)
   const waiting = error ? <Problem retry={preferences.load}>{error}</Problem> : <Loading label="Loading preferences" rows={4}/>
-  return <Page title="Settings"><div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]"><div className="grid gap-4">
+  return <Page title="Settings"><div className="cols items-start"><div className="grid gap-4 xl:col-span-7 wide:col-span-5">
     <Section title="Assistant" help="Used for tailoring, letters, fit checks, startup search and next steps. It uses your own login.">
       <Choice label="Assistant" options={providers} value={useProvider()} onChange={setProvider}/></Section>
     <Section title="Search profile" help={prefs ? <>These settings belong to “{prefs.name}” and decide which roles it lists and how they are ranked.{prefs.profiles.length > 1 && ' To edit another profile, open it in Jobs first.'}</> : 'These decide which roles are listed and how they are ranked.'}>
       {prefs ? <><PreferencesForm key={prefs.active} prefs={prefs} full/><ProfileResume key={'resume-' + prefs.active} prefs={prefs}/><DeleteProfile prefs={prefs}/></> : waiting}</Section>
-    </div><div className="grid gap-4">
-    <Section title="Job boards" help="Public company boards that Jobseek reads for roles. All your search profiles share this list.">{prefs ? <Boards boards={prefs.boards}/> : waiting}</Section>
-    <Section title="Automatic refresh" help="Off unless you turn it on.">
+    </div><div className="grid gap-4 xl:col-span-5 wide:contents">
+    <Section className="wide:col-span-4" title="Job boards" help="Public company boards that Jobseek reads for roles. All your search profiles share this list.">{prefs ? <Boards boards={prefs.boards}/> : waiting}</Section>
+    <div className="grid gap-4 wide:col-span-3"><Section title="Automatic refresh" help="Off unless you turn it on.">
       <Check role="switch" checked={useHourly()} onChange={e => setHourly(e.target.checked)}>Look for new roles every hour while Jobseek is open</Check>
       <p className="mt-1 text-sm text-muted-foreground">New roles wait behind a button in Jobs, so the list never moves by itself.</p></Section>
-    <Section title="Gmail" help="Optional. Sends an application email with the PDF attached after you review it."><Gmail/></Section>
+    <Section title="Gmail" help="Optional. Sends an application email with the PDF attached after you review it."><Gmail/></Section></div>
   </div></div></Page>
 }
 

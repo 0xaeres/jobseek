@@ -325,6 +325,17 @@ test('Jobs works by keyboard alone and leaves typing alone', async t => {
   await page.getByRole('heading', { name: 'New application' }).waitFor();
 });
 
+test('Settings fill a wide window in three columns', async t => {
+  const { page, base } = await workspace(t, browser, { page: { viewport: { width: 2520, height: 1300 } } });
+  await page.goto(base + '/#/settings');
+  const box = name => page.getByRole('region', { name, exact: true }).boundingBox();
+  await page.getByRole('region', { name: 'Gmail' }).waitFor();
+  const [profile, boards, refresh] = [await box('Search profile'), await box('Job boards'), await box('Automatic refresh')];
+  assert.ok(profile.x + profile.width < boards.x && boards.x + boards.width < refresh.x);
+  assert.equal(boards.y, refresh.y);
+  assert.ok(2520 - (refresh.x + refresh.width) <= 24);
+});
+
 test('The app is dark in a light system, and Settings change assistant, preferences and boards', async t => {
   const { page, base, api } = await workspace(t, browser, { page: { colorScheme: 'light' } });
   await page.goto(base + '/#/settings');
@@ -440,8 +451,12 @@ test('Text contrast is at least 4.5:1 in every view', async t => {
   await rows(page).filter({ hasText: 'Sarvam AI' }).first().click();
   await reader(page).getByRole('heading', { name: 'What we look for' }).waitFor();
   const check = async name => {
-    await page.waitForTimeout(250);
-    const { checked, found } = await page.evaluate(lowContrast);
+    // A busy computer can need longer than the first wait to load the view.
+    let checked = 0, found;
+    for (let tries = 0; checked <= 10 && tries < 20; tries++) {
+      await page.waitForTimeout(250);
+      ({ checked, found } = await page.evaluate(lowContrast));
+    }
     assert.ok(checked > 10, name);
     assert.deepEqual(found, [], name);
   };

@@ -40,9 +40,9 @@ export function Insights() {
   const toggle = skill => setChosen(chosen.includes(skill) ? chosen.filter(s => s !== skill) : [...chosen, skill])
   return <Page title="Skill insights" actions={<Switcher/>} help={<>Choose up to three gaps to close, then plan how. Based on {count(sample.roles, 'role')} at {count(sample.companies, 'company', 'companies')}{sample.date && `, last read ${day(sample.date)}`}. Each company counts equally. <ResumeInUse prefs={prefs}/></>}>
     {error && <div className="mb-6"><Problem retry={insights.load}>{error}</Problem></div>}
-    <div className="grid gap-10">
+    <div className="cols items-start gap-y-10">
       {groups.map(([kind, title, help]) => <Group key={kind} title={title} help={help} skills={skills.filter(s => s.suggestion === kind)} chosen={chosen} toggle={toggle}/>)}
-      {shown.length > 0 && <details><summary className="text-lg font-semibold">Already shown in your resume <span className="font-normal text-muted-foreground tabular-nums">{shown.length}</span></summary>
+      {shown.length > 0 && <details className="wide:col-span-6"><summary className="text-lg font-semibold">Already shown in your resume <span className="font-normal text-muted-foreground tabular-nums">{shown.length}</span></summary>
         <Card as="ul" className="mt-4 divide-y">{shown.map(skill => <Skill key={skill.skill} skill={skill}/>)}</Card></details>}
       {(chosen.length > 0 || task.running || task.value || task.error) && <section aria-label="Next steps" className="sticky bottom-0 z-10 glass-float animate-reveal rounded-t-xl border-b-0 px-5 py-4 max-h-[60vh] overflow-y-auto">
         <div className="flex flex-wrap items-center gap-3">
@@ -59,7 +59,7 @@ export function Insights() {
 
 function Group({ title, help, skills, chosen, toggle }) {
   const [all, setAll] = useState(false)
-  return <section>
+  return <section className="wide:col-span-6">
     <h2 className="flex items-center gap-2 text-lg font-semibold">{title}</h2>
     <p className="mt-1 text-muted-foreground">{skills.length ? help : 'Nothing here right now.'}</p>
     {skills.length > 0 && <Card as="ul" className="mt-4 divide-y">{(all ? skills : skills.slice(0, 6)).map(skill => <Skill key={skill.skill} skill={skill} chosen={chosen} toggle={toggle}/>)}</Card>}

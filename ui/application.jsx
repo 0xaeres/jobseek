@@ -51,7 +51,7 @@ export function Application({ slug, tab }) {
   if (!resume) return <Page title="Application">{problem ? <Problem retry={doc.load}>{problem}</Problem> : <Loading label="Loading the application" className="h-16"/>}</Page>
   const part = parts(meta, noContact)
   const shown = tab === 'review' ? 'resume' : tab in tabs ? tab : ''
-  return <main inert={held} className="w-full max-w-[1240px] px-5 pt-5 pb-20 sm:px-6">
+  return <main inert={held} className="w-full px-5 pt-5 pb-20 sm:px-6">
     <div className="flex justify-between gap-4">{back}<span role="status" className="text-sm text-muted-foreground">{states[state]}</span></div>
     <header className="mt-5 flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
       <div className="min-w-0 wrap-anywhere"><h1 className="text-2xl leading-tight font-semibold tracking-tight text-balance">{meta.title || slug}</h1>
@@ -132,10 +132,10 @@ function Overview({ app, doc, resume, noContact, update }) {
       email ? ['ready', `Email written: ${subject}`, 'outreach'] : ['open', subject || body ? 'Email needs a subject and a message' : 'No email yet', 'outreach'],
       app.lastSent ? ['ready', `Sent to ${app.lastSent.to} on ${new Date(app.lastSent.at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}`, 'outreach'] : ['open', 'No email sent from Jobseek', 'outreach']]
   ]
-  return <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
+  return <div className="cols">
     <Next app={app} doc={doc} noContact={noContact} update={update}/>
-    <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
-      <Card as="section" aria-label="Checklist" className="lg:col-start-2 lg:row-start-1">
+    <div className="cols items-start">
+      <Card as="section" aria-label="Checklist" className="lg:col-span-4 lg:col-start-9 lg:row-start-1 wide:col-span-3 wide:col-start-10">
         <CardHeader className="sm:px-5"><CardTitle>Checklist</CardTitle></CardHeader>
         <ul className="px-2 py-3">{list.map(([state, text, tab]) => {
           const [Icon, colour, name] = marks[state]
@@ -143,13 +143,13 @@ function Overview({ app, doc, resume, noContact, update }) {
             <Icon size={16} className={'mt-0.5 shrink-0 ' + colour}/><span className="min-w-0">{text}<span className="sr-only">, {name}</span></span></a></li>
         })}</ul>
       </Card>
-      <div className="grid min-w-0 gap-6">
-        <Card as="section" aria-label="Requirements and evidence">
+      <div className="grid gap-4 lg:col-span-8 lg:row-start-1 wide:contents">
+        <Card as="section" aria-label="Requirements and evidence" className="wide:col-span-5 wide:col-start-1 wide:row-start-1">
           <CardHeader><div className="flex flex-wrap items-center justify-between gap-2"><CardTitle>Requirements and evidence</CardTitle>
             {app.requirements?.length > 0 && <span className="flex gap-2"><Badge>{app.requirements.length - gaps} met</Badge>{gaps > 0 && <Badge variant="caution">{count(gaps, 'gap')}</Badge>}</span>}</div></CardHeader>
           <CardContent>{app.requirements?.length ? <Requirements requirements={app.requirements} resume={resume}/>
             : <><p className="text-muted-foreground">No requirements were compared for this copy yet.</p><a className={buttonVariants({ variant: 'outline', className: 'mt-4' })} href={`#/applications/${app.slug}/review`}><Sparkles/>Compare with the posting</a></>}</CardContent></Card>
-        <Card as="section" aria-label="Posting">
+        <Card as="section" aria-label="Posting" className="wide:col-span-4 wide:col-start-6 wide:row-start-1">
           <CardHeader><CardTitle>Posting</CardTitle></CardHeader>
           <CardContent className="max-w-[76ch] text-[0.9375rem] leading-[1.6] wrap-anywhere">{posting.length ? <Blocks posting={posting}/> : <p className="text-muted-foreground">No posting text is stored with this application.</p>}</CardContent></Card>
       </div>
@@ -158,15 +158,15 @@ function Overview({ app, doc, resume, noContact, update }) {
 }
 
 // A new frame for each version, because changing an address in place would add a step to the Back button.
-const Paper = ({ src, title, version }) => <div className="overflow-hidden rounded-lg bg-(--sheet) shadow-float"><iframe key={version} src={src} title={title} className="block aspect-[210/297] w-full"/></div>
+const Paper = ({ src, title, version }) => <div className="self-start overflow-hidden rounded-lg bg-(--sheet) shadow-float lg:col-span-5"><iframe key={version} src={src} title={title} className="block aspect-[210/297] w-full"/></div>
 
 function Resume({ slug, meta, doc, version }) {
   const edits = meta.edits ?? []
   const group = (title, list, empty) => <Card as="section" aria-label={title} className="mt-6"><CardHeader><CardTitle className="flex items-center gap-2">{title} <Badge variant="secondary">{list.length}</Badge></CardTitle>{!list.length && <CardDescription>{empty}</CardDescription>}</CardHeader>
     <CardContent className={list.length ? 'py-2' : 'pt-0'}>{list.length > 0 && <ul className="divide-y">{list.map(({ field, label, before, after, reason }) => <li key={field} className="py-4">
       <h3 className="mb-2 font-medium wrap-anywhere">{label ?? field}</h3><Diff before={before} after={after}/>{reason && <p className="mt-2 text-muted-foreground wrap-anywhere">{reason}</p>}</li>)}</ul>}</CardContent></Card>
-  return <div className="grid gap-x-10 gap-y-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,460px)]">
-    <div className="min-w-0">
+  return <div className="cols">
+    <div className="lg:col-span-7">
       <div className="flex flex-wrap gap-2">
         <a href={'#/resume/' + slug} className={buttonVariants()}><PencilLine/>Edit resume</a>
         <a href={`#/applications/${slug}/review`} className={cn(buttonVariants({ variant: 'outline' }))}><Sparkles/>Ask the builder</a>
@@ -189,8 +189,8 @@ function Letter({ slug, meta, doc, version, noContact }) {
     try { await navigator.clipboard.writeText(meta.letter ?? ''); setCopied('Copied.') }
     catch { document.getElementById(id).select(); setCopied('Press Cmd or Ctrl and C to copy.') }
   }
-  return <div className="grid gap-x-10 gap-y-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,40%)]">
-    <div className="min-w-0">
+  return <div className="cols">
+    <div className="lg:col-span-7">
       <div className="mb-4 flex flex-wrap items-center gap-2">
         {next && <a href={`#/applications/${slug}${next[0]}`} className={buttonVariants()}>{next[1]}<ArrowRight/></a>}
         <Button variant="outline" onClick={copy}><Copy/>Copy</Button>

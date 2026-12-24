@@ -54,7 +54,7 @@ export function Offline({ children }) {
 }
 
 export function Page({ title, actions, help, children }) {
-  return <main className={"w-full max-w-[1240px] px-5 pb-20 sm:px-6"}>
+  return <main className="w-full px-5 pb-20 sm:px-6">
     <header className="flex min-h-17 flex-wrap items-center justify-between gap-x-6 gap-y-3 py-2">
       <h1 className="min-w-0 text-xl font-semibold tracking-tight text-balance">{title}</h1>{actions}
     </header>

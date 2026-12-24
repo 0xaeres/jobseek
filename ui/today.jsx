@@ -29,9 +29,9 @@ export function Today() {
   const searching = state.search.running && !state.rows?.length
   const live = apps.filter(app => openStatuses.includes(app.status))
   const saved = (state.latest ?? []).filter(job => job.saved && !job.applied).length
-  return <main className={cn('grid min-h-full gap-4 p-4', best.length > 1 && 'lg:grid-cols-[minmax(0,1.55fr)_minmax(320px,1fr)]')}>
+  return <main className="cols min-h-full p-4">
     <h1 className="sr-only">Today</h1>
-    <div className="flex min-w-0 flex-col gap-4">
+    <div className={cn('flex flex-col gap-4', best.length > 1 && 'lg:col-span-7')}>
       <Hero step={first && !(searching && first.kind === 'search') ? first : searching
         ? { title: 'Reading the job boards', why: 'Your first roles appear here in about a minute.' }
         : { title: 'Nothing needs you right now', why: 'Jobseek shows the next step here when a follow-up is due or a new role fits.' }} state={prefs.chosen && state} short={live.length > 0}/>
@@ -42,7 +42,7 @@ export function Today() {
       </Card>}
       <Pipeline apps={live} saved={saved}/>
     </div>
-    {best.length > 1 && <Card as="section" aria-label={bestLabel} className="min-w-0 animate-settle px-3 pt-6 pb-3 [animation-delay:100ms]">
+    {best.length > 1 && <Card as="section" aria-label={bestLabel} className="lg:col-span-5 animate-settle px-3 pt-6 pb-3 [animation-delay:100ms]">
         <h2 className="mb-2 px-3 text-lg font-semibold">{bestLabel}</h2>
         <ul className="divide-y">{best.map(job => <li key={job.id} className="nth-[n+9]:[@media(max-height:1100px)]:hidden"><a href={'#/jobs/' + job.id} className="flex items-center gap-4 rounded-lg px-3 py-3.5 -outline-offset-2! transition-colors hover:bg-muted">
           <span className="min-w-0 flex-1"><span className="block truncate font-medium">{job.title}</span><span className="block truncate text-sm text-muted-foreground">{[best[0].focus && !job.focus && 'General title', companyName(job.company), whereabouts(job.location)].filter(Boolean).join(', ')}</span></span>

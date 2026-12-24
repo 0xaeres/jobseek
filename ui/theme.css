@@ -57,6 +57,7 @@
   --color-destructive: var(--bad);
   --color-scrim: var(--scrim);
   --breakpoint-rail: 56.25rem;
+  --breakpoint-wide: 120rem;
   --text-xs: 0.75rem;
   --text-sm: 0.8125rem;
   --text-base: 0.9375rem;
@@ -144,4 +145,12 @@ select option { background: #1f2042; }
 @media (prefers-reduced-transparency: reduce) { :root { --surface: #1c1e42; --float: #1f2042; } }
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}
+
+/* The page grid: 12 columns, 16px gutters. A child fills the row until it is given a col-span. */
+@utility cols {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 1rem;
+  :where(& > *) { grid-column: 1 / -1; min-width: 0; }
 }
