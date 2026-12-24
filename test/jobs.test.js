@@ -424,7 +424,7 @@ test('Search hides unrelated roles from disk and lists but preserves saved and a
 
 test('Applied survives expiry and missing jobs track successful and failed boards', async t => {
   temporaryStore(t);
-  remember(['ok','failed','other'].map(company => ({ ...listing, source: 'ashby', company, id: company })), '2020-01-01');
+  remember(['ok','failed','other'].map(company => ({ ...listing, source: 'ashby', company, id: company, verifiedAt: new Date().toISOString() })), '2020-01-01');
   for (const job of listings()) updateListing(job.id, { applied: true });
   t.mock.method(globalThis, 'fetch', async url => {
     if (url.endsWith('failed')) throw Error();

@@ -52,7 +52,8 @@ test('Search lists ranked roles with names, bands and counts, filters them and r
   await page.getByRole('searchbox', { name: 'Filter roles' }).fill('sarvam platform');
   assert.equal(await rows(page).count(), 1);
   await page.getByRole('button', { name: /^All 1$/ }).waitFor();
-  assert.match(await rows(page).first().innerText(), /Date not given/);
+  // A row that was off screen has no innerText until it is painted.
+  assert.match(await rows(page).first().textContent(), /Date not given/);
   await rows(page).first().click();
   await page.getByRole('searchbox', { name: 'Filter roles' }).fill('');
   assert.equal(await heading(page).innerText(), 'Platform Engineer');

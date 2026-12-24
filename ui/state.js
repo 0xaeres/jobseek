@@ -116,36 +116,54 @@ addEventListener('beforeunload', e => {
 })
 
 // Jobs. Order changes only when the reader asks for it, so rows never move under the pointer.
-export const jobs = createStore({ rows: null, waiting: null, search: {}, yc: {} })
+// `latest` is the newest ranking, which Today reads. `rows` is what Jobs shows.
+export const jobs = createStore({ rows: null, latest: null, waiting: null, search: {}, yc: {} })
 const update = changes => jobs.set({ ...jobs.get(), ...changes })
 let edits = 0
-const listed = job => !job.dismissed && (job.status !== 'closed' || job.saved || job.applied)
+export const listed = job => !job.dismissed && (job.status !== 'closed' || job.saved || job.applied)
 // A senior role waits behind its button, unless it is saved or applied.
 export const held = job => job.senior && !job.saved && !job.applied
 
+// Roles the newest ranking holds and Jobs does not show yet.
+function take(rows, latest) {
+  const shown = new Set(rows.map(job => job.id))
+  const added = latest.filter(job => listed(job) && !shown.has(job.id))
+  // Counted apart, because general and senior roles may be hidden.
+  const senior = added.filter(held).length
+  const general = added.filter(job => job.focus === '' && !job.senior).length
+  update({ rows, latest, waiting: added.length ? { added: added.length - general - senior, general, senior } : null })
+}
+
+// `replace` takes the new order. 'open' is for a view that opens: it ranks again, and roles that wait keep waiting.
 export async function loadJobs(replace = false) {
   const before = edits, profile = here()
-  const results = (await api(about('/api/jobs'))).filter(listed)
+  const latest = await api(about('/api/jobs'))
   // A profile opened meanwhile loads its own roles.
   if (profile !== here()) return
   // A role saved while this was loading would otherwise look unsaved again.
   if (before !== edits) return loadJobs(replace)
-  const { rows } = jobs.get()
-  if (replace || !rows?.some(job => job.inProfile)) return update({ rows: results, waiting: null })
-  const fresh = new Map(results.map(job => [job.id, job]))
-  const shown = new Set(rows.map(job => job.id))
-  const added = results.filter(job => !shown.has(job.id))
-  // Counted apart, because general and senior roles may be hidden.
-  const senior = added.filter(held).length
-  const general = added.filter(job => job.focus === '' && !job.senior).length
-  update({ rows: rows.map(job => fresh.get(job.id) ?? job), waiting: added.length ? { added: added.length - general - senior, general, senior, results } : null })
+  const { rows, waiting } = jobs.get()
+  const results = latest.filter(listed)
+  let next = results
+  if (rows?.some(job => job.inProfile)) {
+    if (!replace) {
+      const fresh = new Map(latest.map(job => [job.id, job]))
+      // A row keeps its group and score, so none leaves the screen or a filter. One that is no longer stored has closed.
+      next = rows.map(job => {
+        const now = fresh.get(job.id)
+        return now ? { ...now, focus: job.focus, senior: job.senior, inProfile: job.inProfile, score: job.score, band: job.band } : { ...job, status: 'closed' }
+      })
+    } else if (replace === 'open' && waiting) {
+      const shown = new Set(rows.map(job => job.id))
+      const again = results.filter(job => shown.has(job.id))
+      if (again.some(job => job.inProfile)) next = again
+    }
+  }
+  take(next, latest)
 }
 export function showWaiting() {
-  const state = new Map(jobs.get().rows.map(job => [job.id, job]))
-  update({ rows: jobs.get().waiting.results.map(job => {
-    const { saved, applied, dismissed } = state.get(job.id) ?? job
-    return { ...job, saved, applied, dismissed }
-  }), waiting: null })
+  const { latest } = jobs.get()
+  take(latest.filter(listed), latest)
 }
 
 async function searchBoards(replace) {
@@ -215,12 +233,17 @@ export async function changeJob(id, changes) {
   edits++
   await api('/api/jobs/' + id, changes, 'PUT')
   edits++
-  const { rows } = jobs.get()
-  if (rows && !changes.dismissed && !rows.some(job => job.id === id)) return loadJobs(true)
+  const has = list => list.some(job => job.id === id)
+  // A role the newest ranking does not hold, such as one of another profile, is read first.
+  if (jobs.get().rows && !changes.dismissed && !has(jobs.get().latest)) await loadJobs()
+  const { rows, latest } = jobs.get()
+  if (!rows) return
   // Without a mark, a role of another profile has no place here.
   const mark = list => list.map(job => job.id === id ? { ...job, ...changes } : job).filter(job => job.inProfile || job.saved || job.applied)
-  const { waiting } = jobs.get()
-  if (rows) update({ rows: mark(rows), waiting: waiting && { ...waiting, results: mark(waiting.results) } })
+  const shown = mark(rows), next = mark(latest)
+  // A role saved while it waits joins the end of the list, so no row moves.
+  if ((changes.saved || changes.applied) && !has(shown)) shown.push(...next.filter(job => job.id === id))
+  take(shown, next)
 }
 
 // A form names the profile it was opened for, which may no longer be the one on screen.
@@ -236,7 +259,7 @@ export async function savePreferences(changes, profile = here()) {
 function show(data) {
   if (data.active === here()) return preferences.put(data)
   sessionStorage.removeItem('filter')
-  update({ rows: null, waiting: null, search: { ...jobs.get().search, error: undefined } })
+  update({ rows: null, latest: null, waiting: null, search: { ...jobs.get().search, error: undefined } })
   insights.put(undefined)
   preferences.put(data)
   const { view, detail } = route.get()

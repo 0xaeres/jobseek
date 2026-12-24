@@ -22,7 +22,7 @@ export function Today() {
   const ready = prefs && apps && (!prefs.chosen || state.rows || state.search.error)
   if (problem) return <Page title="Today"><Problem retry={() => location.reload()}>{problem}</Problem></Page>
   if (!ready) return <Page title="Today" actions={<Switcher/>}><Loading label="Working out your next step" rows={3} className="h-28"/></Page>
-  const { steps: [first, ...rest], best } = today({ draft: item?.proposal && item, prefs, apps, roles: state.rows ?? [] })
+  const { steps: [first, ...rest], best } = today({ draft: item?.proposal && item, prefs, apps, roles: state.latest ?? [] })
   const bestLabel = best[0]?.senior ? 'Senior roles' : best[0]?.focus ? 'Best matches' : 'General titles'
   const searching = state.search.running && !state.rows?.length
   return <Page title="Today" actions={<Switcher/>}>

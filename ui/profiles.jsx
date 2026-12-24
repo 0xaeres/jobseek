@@ -92,7 +92,7 @@ export const savedResume = () => openDocument(profileOf(preferences.get().data)?
 // Stored roles are ranked again when a view opens, because the resume may have been edited since. Waiting roles keep waiting.
 export function useCurrentRanking(profile) {
   useEffect(() => {
-    if (jobs.get().rows) savedResume().then(() => jobs.get().rows && !jobs.get().waiting && loadJobs(true)).catch(() => { /* the old order stays */ })
+    if (jobs.get().rows) savedResume().then(() => jobs.get().rows && loadJobs('open')).catch(() => { /* the old order stays */ })
   }, [profile])
 }
 

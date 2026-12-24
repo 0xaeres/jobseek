@@ -11,7 +11,7 @@ import { FirstVisit, PreferencesForm } from './preferences'
 import { Switcher, useCurrentRanking } from './profiles'
 import { Reader } from './reader'
 import { Startups } from './startups'
-import { applications, changeJob, held, navigate, preferences, refreshJobs, shortcutsOpen, showWaiting, useJobs, useResource, useStore } from './state'
+import { applications, changeJob, held, listed, navigate, preferences, refreshJobs, shortcutsOpen, showWaiting, useJobs, useResource, useStore } from './state'
 import { age, and, companyName, count, payLabel, whereabouts } from './text'
 import { cn } from './utils'
 
@@ -91,7 +91,7 @@ function Roles({ prefs, state, selected }) {
   const [adjusting, setAdjusting] = useState(false)
   const filter = useRef(null), pane = useRef(null), list = useRef(null), reader = useRef(null)
   const { data: saved = [] } = useResource(applications)
-  const { rows, waiting, search } = state
+  const { rows, latest, waiting, search } = state
   sessionStorage.filter = text
   sessionStorage.general = general
   sessionStorage.senior = senior
@@ -125,7 +125,8 @@ function Roles({ prefs, state, selected }) {
       : ['No role here names the kind you want', 'The general titles below may still fit. Read a posting to see what the work is.']
     : older > 0 && !present.some(j => j.inProfile && !held(j)) ? ['Only senior roles here', 'Nothing else fits this search profile right now.'] : null
   const id = selected || visible[0]?.id
-  const job = present.find(j => j.id === id)
+  // Today can open a role that still waits for the list.
+  const job = present.find(j => j.id === id) ?? latest?.find(j => j.id === id && !j.dismissed)
 
   const open = useCallback(id => navigate('jobs/' + id, matchMedia('(min-width: 56.25rem)').matches), [])
   const toggle = async job => {
@@ -171,7 +172,7 @@ function Roles({ prefs, state, selected }) {
       return
     }
     const wanted = only === 'senior' ? held : j => j.focus === '' && !j.senior
-    const first = waiting.results.find(j => wanted(j) && !rows.some(row => row.id === j.id))
+    const first = latest.find(j => listed(j) && wanted(j) && !rows.some(row => row.id === j.id))
     flushSync(() => { showWaiting(); (only === 'senior' ? setSenior : setGeneral)(true) })
     document.getElementById('job-' + first.id)?.scrollIntoView({ block: 'center' })
   }

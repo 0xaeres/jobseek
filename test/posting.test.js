@@ -82,7 +82,7 @@ test('Roles outside India are not stored, and stored ones go unless saved or app
   const site = yc(t, ['abroad']);
   const away = job => posting('abroad', { url: '/companies/abroad/jobs/' + job, location: 'Remote (US)' });
   const old = job => ({ id: idOf('abroad', job), source: 'yc', company: 'abroad', title: 'Backend Engineer',
-    url: address('abroad', job), location: 'Remote (US)', description: '' });
+    url: address('abroad', job), location: 'Remote (US)', description: '', verifiedAt: new Date().toISOString() });
   remember([old('plain'), old('saved'), old('applied'), old('dismissed')]);
   for (const job of ['saved', 'applied', 'dismissed']) updateListing(idOf('abroad', job), { [job]: true });
   site.jobs.abroad = ['plain', 'saved', 'applied', 'dismissed', 'new'].map(away);
