@@ -336,7 +336,9 @@ test('Hourly refresh is off until switched on, runs only then, and never moves t
   await page.reload();
   assert.equal(await hourly.isChecked(), true);
   await openJobs(page, base);
-  const shown = await rows(page).allTextContents(), title = await heading(page).innerText(), before = searches;
+  // Ids, because the age of a posting changes when the clock passes midnight.
+  const ids = () => rows(page).evaluateAll(all => all.map(e => e.id));
+  const shown = await ids(), title = await heading(page).innerText(), before = searches;
   await page.route('**/api/jobs?*', async route => {
     if (route.request().method() !== 'GET') return route.continue();
     const list = await (await route.fetch()).json();
@@ -345,7 +347,7 @@ test('Hourly refresh is off until switched on, runs only then, and never moves t
   await page.clock.fastForward(3600000);
   await page.getByRole('button', { name: 'Show 1 new role' }).waitFor();
   assert.equal(searches, before + 1);
-  assert.deepEqual(await rows(page).allTextContents(), shown);
+  assert.deepEqual(await ids(), shown);
   assert.equal(await heading(page).innerText(), title);
 });
 

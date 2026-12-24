@@ -59,7 +59,10 @@ test('A better role found by an hourly refresh is on Today without a visit to Jo
   await page.goto(base + '/#/jobs');
   await settled(page);
   const before = await ids(page);
+  // Today ranks again as it opens, so the new role has to come after that.
+  const ranked = page.waitForResponse(reply => reply.request().method() === 'GET' && new URL(reply.url()).pathname === '/api/jobs');
   await todayView(page);
+  await (await ranked).finished();
   found = true;
   await page.clock.fastForward(3600000);
   await hero(page).getByText('Brand New Role').waitFor();
