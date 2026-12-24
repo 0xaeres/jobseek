@@ -89,7 +89,7 @@ function Pipeline({ apps, saved }) {
       return <li key={app.slug}><a href={'#/applications/' + app.slug} className="flex items-center gap-4 rounded-lg px-3 py-3 -outline-offset-2! transition-colors hover:bg-muted">
         <span className="min-w-0 flex-1"><span className="block truncate">{[app.title, app.company].filter(Boolean).join(', ')}</span>
           <span className="block truncate text-sm text-muted-foreground">{applicationStep(app).short}</span></span>
-        <span className={cn('shrink-0 text-sm', next?.due ? 'text-caution' : 'text-muted-foreground')}>{next?.text ?? names[app.status]}</span></a></li>
+        <span className={cn('shrink-0 text-sm', next?.due ? 'text-caution' : 'text-muted-foreground')}>{next?.due ? next.text : names[app.status]}</span></a></li>
     })}</ul>}
   </Card>
 }

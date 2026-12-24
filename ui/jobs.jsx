@@ -258,7 +258,7 @@ function Roles({ prefs, state, selected }) {
         {older > 0 && <Held id="senior-roles" noun="senior role" total={older} shown={senior} onToggle={reveal(senior, setSenior)} last={waiting}>
           Roles that ask for at least 2 more years than the resume in use shows.</Held>}
         </div>
-        {waiting && <Button className="absolute bottom-4 left-1/2 -translate-x-1/2 shadow-float" onClick={showNew}>
+        {waiting && <Button variant="outline" className="absolute bottom-4 left-1/2 glass-float -translate-x-1/2" onClick={showNew}>
           Show {only ? count(waiting[only], only === 'senior' ? 'new senior role' : 'new general title') : count(arriving, 'new role')}</Button>}
       </div>
       {rows?.length > 0 && <Notices state={state} hasRows/>}
