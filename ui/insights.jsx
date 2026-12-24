@@ -44,15 +44,15 @@ export function Insights() {
       {groups.map(([kind, title, help]) => <Group key={kind} title={title} help={help} skills={skills.filter(s => s.suggestion === kind)} chosen={chosen} toggle={toggle}/>)}
       {shown.length > 0 && <details><summary className="text-lg font-semibold">Already shown in your resume <span className="font-normal text-muted-foreground tabular-nums">{shown.length}</span></summary>
         <Card as="ul" className="mt-4 divide-y">{shown.map(skill => <Skill key={skill.skill} skill={skill}/>)}</Card></details>}
-      <section aria-label="Next steps" className="sticky bottom-4 z-10 glass-float rounded-xl px-5 py-4 max-h-[60vh] overflow-y-auto">
+      {(chosen.length > 0 || task.running || task.value || task.error) && <section aria-label="Next steps" className="sticky bottom-0 z-10 glass-float animate-reveal rounded-t-xl border-b-0 px-5 py-4 max-h-[60vh] overflow-y-auto">
         <div className="flex flex-wrap items-center gap-3">
           <Button disabled={!chosen.length || task.running} onClick={() => plan(provider)}>Plan next steps with {providers[provider]}</Button>
-          <p role="status" className="text-sm text-muted-foreground">{chosen.length ? `${chosen.length} of 3 chosen` : 'Choose up to three skills above.'}</p>
+          <p role="status" className="text-sm text-muted-foreground">{chosen.length} of 3 chosen</p>
         </div>
         <div className="mt-3 empty:hidden"><TaskStatus task={task} doing="Planning next steps" start={plan}/>
           {task.value && !task.running && <ol className="grid gap-3">{task.value.steps.map((step, i) => <li key={i} className="max-w-[68ch]"><h3 className="font-semibold">{capital(step.gap)}, using {step.project}</h3><p>{step.step}</p></li>)}</ol>}
         </div>
-      </section>
+      </section>}
     </div>
   </Page>
 }

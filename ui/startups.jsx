@@ -24,7 +24,7 @@ export function Startups({ profile }) {
     return { roles }
   })
   const roles = task.value?.roles ?? []
-  return <div className="overflow-y-auto"><div className="mx-auto grid max-w-[840px] gap-10 px-5 py-9 sm:px-10">
+  return <div className="overflow-y-auto"><div className="grid max-w-[1240px] gap-8 px-5 pt-2 pb-16 sm:px-6">
     <Card><CardContent><form onSubmit={e => { e.preventDefault(); search(provider) }} className="grid gap-4">
       <label className="grid gap-2 text-lg font-semibold">What kind of startup are you looking for?
         <Textarea rows={3} maxLength={500} value={request} onChange={e => { setRequest(e.target.value); sessionStorage.request = e.target.value }}

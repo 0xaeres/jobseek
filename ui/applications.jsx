@@ -7,7 +7,7 @@ import { Popover, PopoverClose, PopoverContent, PopoverTrigger } from './compone
 import { Input } from './components/input'
 import { Select } from './components/select'
 import { applicationStep } from './next'
-import { Empty, Loading, Monogram, Page, Problem } from './parts'
+import { Empty, Loading, Monogram, Notice, Page, Problem } from './parts'
 import { api, applications, changeJob, jobs, useResource, useStore } from './state'
 import { companyName, day, followUp, inDays } from './text'
 import { cn } from './utils'
@@ -40,14 +40,20 @@ export function statusChange(app, status) {
 export const dateChange = followUpAt => [{ followUpAt }, followUpAt ? `Follow-up set for ${day(followUpAt)}.` : 'Follow-up cleared.']
 export const since = app => `${verbs[app.status]} ${day(app.statusAt)}`
 
+// A changed date can be put back exactly. A status cannot, because each change records its own day.
+export const undoDate = (app, changes, update) => 'status' in changes ? undefined : () => update(...dateChange(app.followUpAt ?? null))
+// What the last change did, where it stays in view.
+export const Said = ({ message: { text, undo }, close }) => text ? <div className="sticky bottom-4 z-10 mx-auto mt-6 w-fit max-w-full"><Notice undo={undo} close={close}>{text}</Notice></div> : null
+
 export function Applications() {
   const { data, error } = useResource(applications)
   // The list is ranked, so the first saved role is the strongest.
   const kept = useStore(jobs).latest?.find(job => job.saved && !job.applied && job.status !== 'closed')
   const [message, setMessage] = useState({})
   async function update(app, changes, text) {
+    const undo = undoDate(app, changes, (...change) => update(app, ...change))
     setMessage({})
-    try { await changeApplication(app, changes); setMessage({ text }) }
+    try { await changeApplication(app, changes); setMessage({ text, undo }) }
     catch (err) { setMessage({ error: `${app.title} was not changed. ${err.message}` }) }
   }
   const rank = app => followUp(app.followUpAt)?.due ? app.followUpAt : '9999'
@@ -57,9 +63,7 @@ export function Applications() {
   const rows = list => <Card as="ul" className="mt-3 divide-y">{list.map(app => <Row key={app.slug} app={app} setStatus={status => update(app, ...statusChange(app, status))}
     setDate={date => update(app, ...dateChange(date))}/>)}</Card>
   return <Page title="Applications" actions={<a href="#/applications/new" className={buttonVariants({ variant: data?.length === 0 ? 'outline' : 'default' })}><Plus/>New application</a>}>
-    <div className="-mt-4 mb-4 min-h-5 text-sm text-muted-foreground">
-      {message.error ? <Problem>{message.error}</Problem> : <p role="status">{message.text}</p>}
-    </div>
+    {message.error && <div className="mb-4"><Problem>{message.error}</Problem></div>}
     {error && <div className="mb-6"><Problem retry={applications.load}>{error}</Problem></div>}
     {!data ? !error && <Loading label="Loading applications" className="h-14"/>
       : data.length === 0 ? <Empty icon={Files} title={kept ? `Start with ${kept.title} at ${companyName(kept.company)}` : 'No applications yet'}
@@ -74,6 +78,7 @@ export function Applications() {
         })}
         {finished.length > 0 && <details><summary className="text-lg font-semibold">Rejected and closed <span className="font-normal text-muted-foreground tabular-nums">{finished.length}</span></summary>{rows(finished)}</details>}
       </div>}
+    <Said message={message} close={() => setMessage({})}/>
   </Page>
 }
 

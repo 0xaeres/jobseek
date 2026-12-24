@@ -4,7 +4,7 @@
 :root {
   color-scheme: dark;
   /* The still colour field behind every screen. `peak` is its brightest point, so text that is readable there is readable anywhere. */
-  --night: #0e1234;
+  --night: #0d1020;
   --peak: #4431ab;
   --glow: #0f666e;
   /* Panels are clear: a thin white fill over the field. The field never moves, so they need no live blur. */
@@ -13,7 +13,7 @@
   --raised: rgb(255 255 255 / 7%);
   --wash: rgb(255 255 255 / 14%);
   --well: rgb(8 10 28 / 34%);
-  --float: rgb(31 32 66 / 82%);
+  --float: rgb(31 32 66 / 90%);
   --ink: #f4f5fb;
   --muted: #d3d7ef;
   --faint: #a9b0d8;
@@ -69,7 +69,7 @@
   --radius-md: 9px;
   --radius-lg: 11px;
   --radius-xl: 20px;
-  --shadow-panel: 0 18px 40px var(--shadow);
+  --shadow-panel: inset 0 1px 0 rgb(255 255 255 / 9%), 0 18px 40px var(--shadow);
   --shadow-float: 0 24px 60px rgb(5 6 20 / 55%), 0 2px 6px var(--shadow);
   --animate-reveal: reveal 160ms var(--default-transition-timing-function);
   --animate-settle: reveal 420ms var(--default-transition-timing-function) backwards;
@@ -83,8 +83,8 @@
   body {
     font: 0.9375rem/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     color: var(--ink);
-    background: radial-gradient(76vw 105vh at 80% 2%, var(--peak) 0, transparent 72%),
-      radial-gradient(72vw 90vh at 10% 104%, var(--glow) 0, transparent 70%),
+    background: radial-gradient(76vw 105vh at 80% 2%, var(--peak) 0, color-mix(in srgb, var(--peak) 62%, transparent) 24%, color-mix(in srgb, var(--peak) 27%, transparent) 46%, color-mix(in srgb, var(--peak) 8%, transparent) 66%, transparent 88%),
+      radial-gradient(72vw 90vh at 10% 104%, var(--glow) 0, color-mix(in srgb, var(--glow) 62%, transparent) 24%, color-mix(in srgb, var(--glow) 27%, transparent) 46%, color-mix(in srgb, var(--glow) 8%, transparent) 66%, transparent 88%),
       linear-gradient(var(--night) 0 0) var(--peak);
     accent-color: var(--good);
     caret-color: var(--good);
@@ -99,6 +99,9 @@
     &:disabled { opacity: 0.5; }
     @media (forced-colors: active) { appearance: auto; }
   }
+  summary { list-style: none; }
+  summary::before { content: ""; display: inline-block; width: 0.4em; height: 0.4em; margin-inline: 0.15em 0.55em; vertical-align: 0.14em; border: solid currentColor; border-width: 1.5px 1.5px 0 0; rotate: 45deg; transition: rotate 160ms; }
+  [open] > summary::before { rotate: 135deg; }
   button:not(:disabled), summary, select, label:has(input) { cursor: pointer; }
 }
 select option { background: #1f2042; }
@@ -116,7 +119,7 @@ select option { background: #1f2042; }
 /* Drawn, not text, so it is never read out or copied. */
 [data-initial]::before { content: attr(data-initial); }
 /* Rows off screen skip layout and paint, which keeps several hundred of them fast. */
-@utility lazy-row { content-visibility: auto; contain-intrinsic-size: auto 82px; }
+@utility lazy-row { content-visibility: auto; contain-intrinsic-size: auto 68px; }
 
 /* Where a dragged row would land. */
 [data-drop]::after { content: ""; position: absolute; inset-inline: 0; top: -1px; height: 2px; background: var(--good); }

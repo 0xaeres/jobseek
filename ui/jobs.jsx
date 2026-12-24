@@ -25,7 +25,7 @@ export function Jobs({ detail }) {
       <h1 className="text-xl font-semibold tracking-tight">Jobs</h1>
       <Switcher className="max-sm:order-last max-sm:w-full"/>
       <Tabs label="Jobs" items={[['jobs', 'Roles', !startups], ['jobs/startups', 'Find startups', startups]]}/>
-      {prefs?.chosen && <Activity state={state}/>}
+      {prefs?.chosen && <Activity state={state} told={!startups && state.rows}/>}
     </header>
     {startups ? <Startups profile={prefs?.active}/>
       : error && !prefs ? <div className="p-6"><Problem retry={preferences.load}>{error}</Problem></div>
@@ -35,12 +35,12 @@ export function Jobs({ detail }) {
   </main>
 }
 
-export function Activity({ state: { search, yc } }) {
+export function Activity({ state: { search, yc }, told }) {
   let text = ''
   if (yc.running && yc.postings) text = `Read ${yc.postingsRead} of ${count(yc.postings, 'startup posting')}`
   else if (yc.running) text = yc.total ? `Read ${yc.read} of ${yc.total} startup pages` : 'Reading startup pages'
   else if (search.running) text = 'Checking job boards'
-  else if (search.offline) text = 'No job board could be reached'
+  else if (search.offline) text = told ? '' : 'No job board could be reached'
   else if (yc.stopped) text = `${yc.notRead || !yc.postings ? count(yc.notRead, 'startup page') : count(yc.postings - yc.postingsRead, 'startup posting')} left for later. YC asked for a pause.`
   else if (yc.error) text = 'Startup pages could not be read. Refresh to try again.'
   else if (search.done) text = 'Up to date' + (search.failed?.length ? `, except ${count(search.failed.length, 'job board')}` : '')
@@ -54,7 +54,7 @@ export function Activity({ state: { search, yc } }) {
 
 const Row = memo(function Row({ job, selected, unsure, onOpen }) {
   // Most roles state no pay, so only the reader says so.
-  const labels = [job.focus === '' && 'General title', job.senior && 'Senior role', job.payFit && job.payFit.place !== 'unknown' && payLabel(job.payFit), job.ycBatch && 'YC ' + job.ycBatch, job.funding && 'Funded ' + new Date(job.funding.date).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })].filter(Boolean)
+  const labels = [job.focus === '' && 'General title', job.senior && 'Senior role', job.payFit && job.payFit.place !== 'unknown' && payLabel(job.payFit), job.funding && 'Funded ' + new Date(job.funding.date).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })].filter(Boolean)
   const gone = job.status === 'closed' ? 'No longer listed' : job.status === 'unknown' && !unsure ? 'May no longer be open' : ''
   return <div role="option" id={'job-' + job.id} aria-selected={selected} onClick={() => onOpen(job.id)}
     className={cn('lazy-row flex cursor-default gap-3 rounded-[14px] px-3 py-3 transition-colors duration-90', selected ? 'lit' : 'hover:bg-muted')}>
@@ -64,8 +64,8 @@ const Row = memo(function Row({ job, selected, unsure, onOpen }) {
         <span className="line-clamp-2 min-w-0 flex-1 text-base leading-snug font-medium">{job.title}</span><Score job={job}/>
       </div>
       <div className="mt-0.5 flex items-baseline gap-3 text-sm text-muted-foreground">
-        <span className="min-w-0 flex-1 truncate"><span className="text-foreground">{companyName(job.company)}</span>, {whereabouts(job.location) || 'location not given'}</span>
-        <span className="shrink-0 text-xs tabular-nums">{age(job.date)}</span>
+        <span className="min-w-0 flex-1 truncate"><span className="text-foreground">{companyName(job.company)}</span>{job.ycBatch && ` (YC ${job.ycBatch})`}, {whereabouts(job.location) || 'location not given'}</span>
+        <span className="shrink-0 text-xs tabular-nums">{job.date && age(job.date)}</span>
       </div>
       {(labels.length > 0 || gone || job.saved || job.applied) && <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-xs whitespace-nowrap text-muted-foreground">
         {job.applied ? <span className="flex items-center gap-1 text-foreground"><CircleCheck size={14}/>Applied</span>
@@ -87,9 +87,12 @@ function Roles({ prefs, state, selected }) {
   const [band, setBand] = useState('any')
   const [general, setGeneral] = useState(sessionStorage.general === 'true')
   const [senior, setSenior] = useState(sessionStorage.senior === 'true')
-  // `undo` is what happened last. `jobs` are the dismissed roles that can still come back, newest last.
-  const [undo, setUndo] = useState(null)
+  // What happened last, on top of what can still be undone before it.
+  const [done, setDone] = useState([])
+  const [problem, setProblem] = useState('')
   const [said, setSaid] = useState('')
+  const last = done.at(-1)
+  const add = (text, back) => { setProblem(''); setDone(done => [...done.filter(item => item.back), { text, back }]) }
   const help = useStore(shortcutsOpen), setHelp = shortcutsOpen.set
   const [adjusting, setAdjusting] = useState(false)
   const filter = useRef(null), pane = useRef(null), list = useRef(null), reader = useRef(null)
@@ -132,32 +135,29 @@ function Roles({ prefs, state, selected }) {
   const job = present.find(j => j.id === id) ?? latest?.find(j => j.id === id && !j.dismissed)
 
   const open = useCallback(id => navigate('jobs/' + id, matchMedia('(min-width: 56.25rem)').matches), [])
-  const toggle = async job => {
-    try { await changeJob(job.id, { saved: !job.saved }); setSaid(`${job.title} ${job.saved ? 'is no longer kept' : 'is kept for later'}.`) } catch (error) { setUndo({ error: error.message }) }
-  }
   // Another profile was opened while a change was being saved, so its list is left alone.
   const elsewhere = () => preferences.get().data?.active !== prefs.active
-  const dismiss = async job => {
+  const change = async (job, changes, then) => {
+    try { await changeJob(job.id, changes); then(); return true } catch (error) { setProblem(error.message) }
+  }
+  const toggle = job => change(job, { saved: !job.saved }, () => add(`${job.saved ? 'No longer saved:' : 'Saved'} ${job.title}`,
+    () => change(job, { saved: !!job.saved }, () => setSaid('Undone.'))))
+  const dismiss = job => {
     const at = visible.findIndex(j => j.id === job.id)
     const next = visible[at + 1] ?? visible[at - 1]
-    try {
-      await changeJob(job.id, { dismissed: true })
-      setUndo(undo => ({ jobs: [...undo?.jobs ?? [], job] }))
-      if (elsewhere()) return
-      navigate(next && matchMedia('(min-width: 56.25rem)').matches ? 'jobs/' + next.id : 'jobs', true)
-    } catch (error) { setUndo({ error: error.message }) }
+    return change(job, { dismissed: true }, () => {
+      add('Dismissed ' + job.title, () => restore(job))
+      if (!elsewhere()) navigate(next && matchMedia('(min-width: 56.25rem)').matches ? 'jobs/' + next.id : 'jobs', true)
+    })
   }
-  const restore = async () => {
-    const jobs = undo.jobs.slice(0, -1), job = undo.jobs.at(-1)
-    try {
-      await changeJob(job.id, { dismissed: false })
-      setUndo(jobs.length ? { jobs } : null)
-      setSaid(`${job.title} is back in the list.`)
-      if (elsewhere()) return
-      navigate('jobs/' + job.id, true)
-      list.current?.focus()
-    } catch (error) { setUndo({ error: error.message }) }
-  }
+  const restore = job => change(job, { dismissed: false }, () => {
+    setSaid(`${job.title} is back in the list.`)
+    if (elsewhere()) return
+    navigate('jobs/' + job.id, true)
+    list.current?.focus()
+  })
+  // Kept until it worked, so a failed undo can be tried again.
+  const undo = async () => { if (await last.back()) setDone(done => done.filter(item => item !== last)) }
 
   const reveal = (shown, set) => () => {
     set(!shown)
@@ -170,7 +170,7 @@ function Roles({ prefs, state, selected }) {
   const only = arriving === 0 ? !general && waiting.general ? 'general' : 'senior' : null
   const showNew = () => {
     // The roles counted must not stay behind a filter.
-    if (text || show !== 'all' || band !== 'any') setUndo(undo => undo?.jobs ? undo : { text: 'Filters cleared to show the new roles.' })
+    if (text || show !== 'all' || band !== 'any') add('Filters cleared to show the new roles.')
     setText(''); setShow('all'); setBand('any')
     if (!only) {
       showWaiting()
@@ -243,7 +243,7 @@ function Roles({ prefs, state, selected }) {
       {!rows?.length && <Notices state={state}/>}
       <div className="relative flex min-h-0 flex-1 flex-col">
         <div ref={pane} className="min-h-0 flex-1 overflow-y-auto">
-        {unsure && <p className="px-5 pt-4 pb-1 text-sm text-caution">{uncertain === visible.length ? 'None of these roles was' : uncertain + ' of these roles were not'} confirmed in the last day. Some may be closed.</p>}
+        {unsure && !search.offline && <p className="px-5 pt-4 pb-1 text-sm text-caution">{uncertain === visible.length ? 'None of these roles was' : uncertain + ' of these roles were not'} confirmed in the last day. Some may be closed.</p>}
         {lead && <div className="grid gap-1 px-5 pt-5 pb-2"><p className="font-medium">{lead[0]}</p>
           <p className="text-muted-foreground">{lead[1]}</p></div>}
         <div ref={list} role="listbox" aria-label="Roles" tabIndex={0} aria-activedescendant={job && visible.includes(job) ? 'job-' + id : undefined}
@@ -262,7 +262,7 @@ function Roles({ prefs, state, selected }) {
           Show {only ? count(waiting[only], only === 'senior' ? 'new senior role' : 'new general title') : count(arriving, 'new role')}</Button>}
       </div>
       {rows?.length > 0 && <Notices state={state} hasRows/>}
-      {undo && <Notice error={undo.error} undo={undo.jobs && restore} close={() => setUndo(null)}>{undo.text ?? `Dismissed ${undo.jobs?.at(-1).title}${undo.jobs?.length > 1 ? ` and ${undo.jobs.length - 1} more` : ''}`}</Notice>}
+      {(problem || last) && <Notice error={problem} undo={!problem && last.back && undo} close={() => problem ? setProblem('') : setDone([])}>{last?.text}</Notice>}
       <p role="status" className="sr-only">{said}</p>
     </section>
     <section ref={reader} aria-label="Role" tabIndex={-1} className={cn('glass min-h-0 overflow-y-auto rounded-xl -outline-offset-2!', !selected && 'max-rail:hidden')}>

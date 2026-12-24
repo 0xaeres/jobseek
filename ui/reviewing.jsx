@@ -154,7 +154,7 @@ function Reply({ id, item }) {
     </div>
     </div>
 
-    <div className="sticky bottom-4 z-10 glass-float rounded-xl px-5 py-4 mt-8">
+    <div className="sticky bottom-0 z-10 glass-float rounded-t-xl border-b-0 px-5 py-4 mt-8">
       {state.error && <div className="mb-3"><Problem>{state.error}</Problem></div>}
       {question && item.answer.trim() && !task.running && <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-caution"><p>Your answer is not in the draft yet.</p><Button variant="outline" size="sm" onClick={() => ask(id, provider)}>Use my answer</Button></div>}
       <div className="flex flex-wrap items-center gap-2">
@@ -179,7 +179,7 @@ export function Builder({ id, what, start }) {
   useEffect(() => { if (!item || !started(item) && item.instruction !== instruction) begin(id, start) }, [id, item, instruction])
   if (!item) return null
   if (item.proposal) return <Reply id={id} item={item}/>
-  return <Card className="max-w-[760px]"><CardContent><form className="grid gap-5" onSubmit={e => { e.preventDefault(); ask(id, provider) }}>
+  return <Card className="max-w-[960px]"><CardContent><form className="grid gap-5" onSubmit={e => { e.preventDefault(); ask(id, provider) }}>
     <Labelled label="Focus or extra facts (optional)"><Textarea rows={4} maxLength={4000} value={item.instruction} onChange={e => edit(id, { instruction: e.target.value })}
       placeholder="Target applied AI roles. Focus on retrieval quality and latency."/></Labelled>
     <p className="text-sm text-muted-foreground wrap-anywhere">Leave this blank for a general review of what changed, how you measured it and what you did yourself. {providers[provider]} receives {what}, including your name. It does not receive your email, phone or links in your contact details.</p>
@@ -254,7 +254,7 @@ export function NewApplication({ jobId }) {
   const posting = <Labelled label={item.jobId ? 'Posting text' : 'Or paste the job description'}><Textarea rows={item.jobId ? 14 : 8} maxLength={16000} required={item.summaryOnly} aria-describedby={item.summaryOnly ? 'unread' : undefined} value={item.text} onChange={e => edit('new', { text: e.target.value })}/></Labelled>
   return <Page title={title} help="An assistant drafts resume edits, a cover letter and an email. You review each one before anything is saved.">
     {deleted}
-    <Card className="max-w-[760px]"><CardContent><form className="grid gap-6" onSubmit={e => { e.preventDefault(); ask('new', provider) }}>
+    <Card className="max-w-[960px]"><CardContent><form className="grid gap-6" onSubmit={e => { e.preventDefault(); ask('new', provider) }}>
       {item.jobId ? <div className="wrap-anywhere">{role}
         {item.summaryOnly ? <div className="mt-4 grid gap-3"><p id="unread" className="text-caution">Jobseek could not read this posting. Paste it here.</p>{posting}</div> : <details className="mt-4"><summary className="w-fit text-sm text-muted-foreground">Read or edit the posting text</summary><div className="mt-3">{posting}</div></details>}</div>
         : <><Labelled label="Job link"><Input type="url" placeholder="https://…" maxLength={3000} value={item.url} onChange={e => edit('new', { url: e.target.value })}/></Labelled>{posting}</>}

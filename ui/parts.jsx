@@ -53,11 +53,12 @@ export function Offline({ children }) {
   return online ? null : <p role="status" className="flex items-center gap-2 text-sm text-caution"><WifiOff size={16} className="shrink-0"/>You are offline. {children}</p>
 }
 
-export function Page({ title, actions, wide, help, children }) {
-  return <main className={cn('mx-auto w-full px-5 pt-8 pb-20 sm:px-8', wide ? 'max-w-[1240px]' : 'max-w-[1000px]')}>
-    <header className="mb-8 flex min-h-9 flex-wrap items-center justify-between gap-x-6 gap-y-3">
-      <div className="min-w-0"><h1 className="text-2xl font-semibold tracking-tight text-balance">{title}</h1>{help && <p className="mt-1.5 max-w-[68ch] text-muted-foreground tabular-nums">{help}</p>}</div>{actions}
+export function Page({ title, actions, help, children }) {
+  return <main className={"w-full max-w-[1240px] px-5 pb-20 sm:px-6"}>
+    <header className="flex min-h-17 flex-wrap items-center justify-between gap-x-6 gap-y-3 py-2">
+      <h1 className="min-w-0 text-xl font-semibold tracking-tight text-balance">{title}</h1>{actions}
     </header>
+    {help && <p className="mb-7 max-w-[76ch] text-muted-foreground tabular-nums">{help}</p>}
     {children}
   </main>
 }
@@ -68,8 +69,8 @@ export const Monogram = ({ name, className }) => <span aria-hidden="true" classN
 const bands = { strong: ['Strong', 'default'], possible: ['Possible', 'secondary'], stretch: ['Stretch', 'outline'] }
 export const MatchBadge = ({ job, long }) => <Badge variant={bands[job.band][1]}>{bands[job.band][0]}{long && ' match'} {job.score}</Badge>
 
-// The score set large, so a list can be compared by eye. Weaker matches are quieter.
-export const Score = ({ job, className }) => <span className={cn('shrink-0 text-xs whitespace-nowrap tabular-nums', job.band === 'stretch' ? 'text-muted-foreground' : 'text-foreground', className)}>{bands[job.band][0]} <span className={cn('ml-0.5 text-xl leading-none tracking-tight', job.band === 'strong' ? 'font-semibold' : 'font-normal')}>{job.score}</span></span>
+// The score set large, so a list can be compared by eye. A strong match is the normal case, so only weaker ones are named.
+export const Score = ({ job, className }) => <span className={cn('shrink-0 text-xs whitespace-nowrap tabular-nums', job.band === 'stretch' ? 'text-muted-foreground' : 'text-foreground', className)}><span className={job.band === 'strong' ? 'sr-only' : undefined}>{bands[job.band][0]}</span> <span className={cn('ml-0.5 text-xl leading-none tracking-tight', job.band === 'strong' ? 'font-semibold' : 'font-normal')}>{job.score}</span></span>
 
 export function Empty({ icon: Icon, title, children, action }) {
   return <div className="grid justify-items-center gap-2 glass rounded-xl px-6 py-14 text-center">
@@ -123,7 +124,7 @@ export function Ask({ open, onClose, title, action, variant = 'destructive', dis
 // One line about the last action, with a way back.
 export function Notice({ error, children, undo, close }) {
   return <div role={error ? 'alert' : 'status'} className="glass-float m-3 flex shrink-0 animate-reveal items-center gap-2 rounded-[14px] py-2 pr-2 pl-4 text-sm">
-    <span className="min-w-0 flex-1 truncate" title={error}>{error ?? children}</span>
+    <span className="min-w-0 flex-1 truncate" title={error}>{error || children}</span>
     {undo && <Button variant="outline" size="sm" onClick={undo}>Undo</Button>}
     <Button variant="ghost" size="icon-sm" aria-label="Close message" onClick={close}><X/></Button>
   </div>

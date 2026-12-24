@@ -48,15 +48,14 @@ test('Search lists ranked roles with names, bands and counts, filters them and r
   if (await waiting.count()) await waiting.click();
   await board.waitFor();
   assert.equal(await list(page).getByText('Sales Engineer').count(), 0);
-  assert.match(await rows(page).first().innerText(), /(Strong|Possible|Stretch) \d+/);
+  assert.match(await rows(page).first().innerText(), /(Strong|Possible|Stretch)\s+\d+/);
   await page.getByRole('searchbox', { name: 'Filter roles' }).fill('sarvam platform');
   assert.equal(await rows(page).count(), 1);
   await page.getByRole('button', { name: /^All 1$/ }).waitFor();
-  // A row that was off screen has no innerText until it is painted.
-  assert.match(await rows(page).first().textContent(), /Date not given/);
   await rows(page).first().click();
   await page.getByRole('searchbox', { name: 'Filter roles' }).fill('');
   assert.equal(await heading(page).innerText(), 'Platform Engineer');
+  await reader(page).getByText('Date not given').waitFor();
   await reader(page).getByRole('heading', { name: 'What we look for' }).waitFor();
   assert.equal(await reader(page).getByRole('region', { name: 'Posting' }).getByRole('listitem').first().innerText(), '9+ years of backend experience');
   assert.equal(await page.evaluate(() => window.injected), undefined);
@@ -154,13 +153,28 @@ test('Every dismissed role can come back, the last one first', async t => {
   await page.getByText('Dismissed ' + first).waitFor();
   const second = await heading(page).innerText();
   await page.keyboard.press('x');
-  await page.getByText(`Dismissed ${second} and 1 more`).waitFor();
+  await page.getByText('Dismissed ' + second).waitFor();
   await page.getByRole('button', { name: 'Undo' }).click();
   await page.getByText('Dismissed ' + first).waitFor();
   assert.equal(await heading(page).innerText(), second);
   await page.getByRole('button', { name: 'Undo' }).click();
   await page.waitForFunction(n => document.querySelectorAll('[role=option]').length === n, total);
   assert.equal(await page.getByRole('button', { name: 'Undo' }).count(), 0);
+});
+
+test('Saving a role says so, and an undo that failed can be tried again', async t => {
+  const { page, base } = await workspace(t, browser);
+  await openJobs(page, base);
+  const title = await heading(page).innerText();
+  await page.keyboard.press('s');
+  await page.getByText('Saved ' + title).waitFor();
+  await page.route('**/api/jobs/**', route => route.abort());
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await page.getByRole('button', { name: 'Undo' }).waitFor({ state: 'detached' });
+  await page.unroute('**/api/jobs/**');
+  await page.getByRole('button', { name: 'Close message' }).click();
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await page.getByRole('button', { name: /^Saved 0$/ }).waitFor();
 });
 
 test('Tailor opens a new application page with the posting filled in', async t => {

@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useState } from 'react'
 import { ArrowLeft, ArrowRight, BellRing, Circle, CircleAlert, CircleCheck, Clock, Copy, ExternalLink as Out, PencilLine, Sparkles, Trash2 } from 'lucide-react'
-import { changeApplication, dateChange, FollowUp, since, Status, statusChange } from './applications'
+import { changeApplication, dateChange, FollowUp, Said, since, Status, statusChange, undoDate } from './applications'
 import { Badge } from './components/badge'
 import { Button, buttonVariants } from './components/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './components/card'
@@ -32,8 +32,9 @@ export function Application({ slug, tab }) {
   useEffect(() => { if (own) navigate((tab === 'review' ? 'review/' : 'resume/') + slug, true) }, [own, slug, tab])
   const app = { slug, ...meta }
   async function update(changes, text) {
+    const undo = undoDate(app, changes, update)
     setMessage({})
-    try { await changeApplication(app, changes); await doc.load(); setMessage({ text }) }
+    try { await changeApplication(app, changes); await doc.load(); setMessage({ text, undo }) }
     catch (error) { setMessage({ error: `${meta.title} was not changed. ${error.message}` }) }
   }
   async function remove() {
@@ -48,7 +49,7 @@ export function Application({ slug, tab }) {
   if (!resume) return <Page title="Application">{problem ? <Problem retry={doc.load}>{problem}</Problem> : <Loading label="Loading the application" className="h-16"/>}</Page>
   const part = parts(meta, noContact)
   const shown = tab === 'review' ? 'resume' : tab in tabs ? tab : ''
-  return <main inert={held} className="mx-auto w-full max-w-[1160px] px-5 pt-7 pb-20 sm:px-10">
+  return <main inert={held} className="w-full max-w-[1240px] px-5 pt-5 pb-20 sm:px-6">
     <div className="flex justify-between gap-4">{back}<span role="status" className="text-sm text-muted-foreground">{states[state]}</span></div>
     <header className="mt-5 flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
       <div className="min-w-0 wrap-anywhere"><h1 className="text-2xl leading-tight font-semibold tracking-tight text-balance">{meta.title || slug}</h1>
@@ -60,15 +61,16 @@ export function Application({ slug, tab }) {
       </div>
     </header>
     <Tabs label="Application" className="mt-7 w-fit max-w-full overflow-x-auto" items={Object.entries(tabs).map(([key, label]) => ['applications/' + slug + (key && '/' + key), label, shown === key, key && <Mark state={part[key]}/>])}/>
-    <div className="mt-3 empty:hidden">{message.error ? <Problem>{message.error}</Problem> : message.text && <p role="status" className="text-sm text-muted-foreground">{message.text}</p>}</div>
+    {message.error && <div className="mt-3"><Problem>{message.error}</Problem></div>}
     {state === 'failed' && <div className="mt-3"><SaveFailed doc={doc} error={error}/></div>}
     {problem && <div className="mt-3"><Problem retry={doc.load}>{problem}</Problem></div>}
     <div className="mt-7">
       {tab === 'review' ? <Review slug={slug}/> : shown === 'resume' ? <Resume slug={slug} meta={meta} doc={doc} version={version}/>
-        : shown === 'letter' ? <Letter slug={slug} meta={meta} doc={doc} version={version}/>
+        : shown === 'letter' ? <Letter slug={slug} meta={meta} doc={doc} version={version} noContact={noContact}/>
         : shown === 'outreach' ? <Outreach app={app} doc={doc} resume={resume} noContact={noContact} update={update}/>
         : <Overview app={app} doc={doc} resume={resume} noContact={noContact} update={update}/>}
     </div>
+    <Said message={message} close={() => setMessage({})}/>
     <Ask open={asking} onClose={() => setAsking(false)} title="Delete this application?" action="Delete application" run={remove}>
       The resume copy, cover letter, email and sent receipt for {[meta.title, meta.company].filter(Boolean).join(' at ')} are deleted permanently. Your master resume stays.</Ask>
   </main>
@@ -108,7 +110,7 @@ function Next({ app, doc, noContact, update }) {
   const linked = ['letter', 'claims'].includes(step.kind) && <a href={'#/' + step.href} className={buttonVariants()}>{step.action}<ArrowRight/></a>
   const Icon = step.resting ? Clock : step.urgent ? BellRing : ArrowRight
   return <section aria-label="Next step"><Card><CardContent className="flex items-start gap-4">
-    <span className={cn('grid size-9 shrink-0 place-items-center rounded-lg max-sm:hidden', step.resting ? 'bg-raised text-muted-foreground' : 'bg-primary text-primary-foreground')}><Icon size={18}/></span>
+    <span className={cn('grid size-9 shrink-0 place-items-center rounded-lg max-sm:hidden', step.resting ? 'bg-raised text-muted-foreground' : 'bg-raised')}><Icon size={18}/></span>
     <div className="min-w-0 flex-1 wrap-anywhere"><CardTitle>{step.title}</CardTitle><p className="mt-1 max-w-[64ch] text-foreground/80">{step.why}</p>
       <div className="mt-4 flex flex-wrap gap-2 empty:hidden">{actions[step.kind] ?? linked}</div></div>
   </CardContent></Card></section>
@@ -154,7 +156,7 @@ function Overview({ app, doc, resume, noContact, update }) {
 }
 
 // A new frame for each version, because changing an address in place would add a step to the Back button.
-const Paper = ({ src, title, version }) => <div className="overflow-hidden rounded-xl bg-(--sheet) shadow-float"><iframe key={version} src={src} title={title} className="block aspect-[210/297] w-full"/></div>
+const Paper = ({ src, title, version }) => <div className="overflow-hidden rounded-lg bg-(--sheet) shadow-float"><iframe key={version} src={src} title={title} className="block aspect-[210/297] w-full"/></div>
 
 function Resume({ slug, meta, doc, version }) {
   const edits = meta.edits ?? []
@@ -175,7 +177,9 @@ function Resume({ slug, meta, doc, version }) {
   </div>
 }
 
-function Letter({ slug, meta, doc, version }) {
+function Letter({ slug, meta, doc, version, noContact }) {
+  const step = applicationStep({ slug, ...meta, progress: { letter: !!meta.letter?.trim(), letterClaims: flagged(meta, 'letter'), emailClaims: noContact ? 0 : flagged(meta, 'outreach'), sent: !!meta.lastSent } })
+  const next = step.kind === 'followUp' && !noContact ? ['/outreach', 'Write to them'] : step.kind === 'apply' ? ['', step.action] : null
   const id = useId()
   const [copied, setCopied] = useState('')
   const claims = (meta.claims ?? []).filter(claim => claim.document === 'letter')
@@ -186,6 +190,7 @@ function Letter({ slug, meta, doc, version }) {
   return <div className="grid gap-x-10 gap-y-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,40%)]">
     <div className="min-w-0">
       <div className="mb-4 flex flex-wrap items-center gap-2">
+        {next && <a href={`#/applications/${slug}${next[0]}`} className={buttonVariants()}>{next[1]}<ArrowRight/></a>}
         <Button variant="outline" onClick={copy}><Copy/>Copy</Button>
         <Download href={`/api/variants/${slug}/letter.pdf`} before={doc}>Download PDF</Download>
         <span role="status" className="text-sm text-muted-foreground">{copied}</span>
