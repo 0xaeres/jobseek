@@ -7,6 +7,8 @@ export const posting = (slug, extra = {}) => ({ title: 'Backend Engineer',
   minExperience: '3+ years', visa: 'US citizen/visa only', skills: ['Node.js'], salaryRange: '',
   companyName: slug, companyBatchName: 'W21', ...extra });
 
-export const page = jobPostings => '<div data-page="' +
-  JSON.stringify({ component: 'WaasShowJobsPage', props: { jobPostings } })
-    .replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;') + '"></div>';
+const wrap = (component, props) => '<div data-page="' + JSON.stringify({ component, props })
+  .replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;') + '"></div>';
+export const page = jobPostings => wrap('WaasShowJobsPage', { jobPostings });
+// The page of one posting.
+export const postingPage = description => wrap('WaasShowJobPage', { job: { description } });

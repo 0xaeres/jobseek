@@ -144,7 +144,7 @@ test('YC pages kept from before pay was read are read again, and new ones are no
   let reads = 0;
   t.mock.method(globalThis, 'fetch', async url => {
     if (url.endsWith('/hiring.json')) return Response.json([company('acme')]);
-    reads++;
+    if (url.endsWith('/jobs')) reads++;
     return new Response(page([posting('acme', { salaryRange: '₹1.5M - ₹2.5M INR' }), posting('acme', { title: 'Backend Developer', url: '/companies/acme/jobs/two', salaryRange: '₹25 - ₹40 INR' })]));
   });
   const old = role('bb', 'yc', { url: 'https://www.ycombinator.com/companies/acme/jobs/abc-backend-engineer' });

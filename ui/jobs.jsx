@@ -37,9 +37,10 @@ export function Jobs({ detail }) {
 
 function Activity({ state: { search, yc } }) {
   let text = ''
-  if (yc.running) text = yc.total ? `Read ${yc.read} of ${yc.total} startup pages` : 'Reading startup pages'
+  if (yc.running && yc.postings) text = `Read ${yc.postingsRead} of ${count(yc.postings, 'startup posting')}`
+  else if (yc.running) text = yc.total ? `Read ${yc.read} of ${yc.total} startup pages` : 'Reading startup pages'
   else if (search.running) text = 'Checking job boards'
-  else if (yc.stopped) text = `${count(yc.notRead, 'startup page')} left for later. YC asked for a pause.`
+  else if (yc.stopped) text = `${yc.notRead || !yc.postings ? count(yc.notRead, 'startup page') : count(yc.postings - yc.postingsRead, 'startup posting')} left for later. YC asked for a pause.`
   else if (yc.error) text = 'Startup pages could not be read. Refresh to try again.'
   else if (search.done) text = 'Up to date'
   return <div className="ml-auto flex min-w-0 items-center gap-1">

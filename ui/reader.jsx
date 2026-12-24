@@ -39,16 +39,19 @@ export function Reader({ id, job, started, onSave, onDismiss }) {
   // Another window may have changed the resume.
   useEffect(() => { addEventListener('focus', load); return () => removeEventListener('focus', load) }, [id, profile])
   const role = job ?? full
+  // Reading a posting can show that its role excludes India.
+  const problem = error === 'Listing not found' ? 'This role is no longer stored. Choose another from the list.' : error
   const posting = useMemo(() => full && blocks(full.description), [full])
   const check = provider => run(key, provider, async provider => { await saved(); return api(about(`/api/jobs/${id}/assess`, profile), { provider }) })
   if (!role) return <div className="p-6 sm:p-8">{error
-    ? <Problem retry={load}>{error === 'Listing not found' ? 'This role is no longer stored. Choose another from the list.' : error}</Problem>
+    ? <Problem retry={load}>{problem}</Problem>
     : <Loading label="Loading the role" className="h-20" rows={4}/>}</div>
 
   const pay = [role.payFit && payLabel(role.payFit), role.pay && payText(role.pay)].filter(Boolean).join(': ')
   const facts = [[MapPin, whereabouts(role.location) || 'Location not given'], [Laptop, workplaces[role.workplace]], [CalendarDays, role.date ? `Posted ${day(role.date)}, ${age(role.date).toLowerCase()}` : 'Date not given'], [Banknote, pay]].filter(([, text]) => text)
   const warnings = [role.status === 'closed' && 'This role is no longer on the job board.', role.status === 'unknown' && 'This role has not been confirmed in the last day. Open the original posting before you apply.',
-    role.eligibility === 'uncertain' && 'Check that it accepts applicants in India.'].filter(Boolean)
+    role.eligibility === 'uncertain' && 'Check that it accepts applicants in India.',
+    full?.summaryOnly && 'This is only a summary. Jobseek could not read the full posting.'].filter(Boolean)
   const url = httpsUrl(role.url)
   return <article className="@container px-5 pt-6 pb-20 sm:px-10 rail:pt-9">
     <a href="#/jobs" className="link mb-5 inline-flex items-center gap-1.5 text-sm rail:hidden"><ArrowLeft size={16}/>All roles</a>
@@ -65,7 +68,7 @@ export function Reader({ id, job, started, onSave, onDismiss }) {
         <Button variant="outline" size="icon-lg" aria-pressed={!!role.saved} aria-label={role.saved ? 'Saved' : 'Save'} title={role.saved ? 'Saved. Click to remove (s)' : 'Save for later (s)'} className="aria-pressed:text-primary" onClick={() => onSave(role)}>{role.saved ? <BookmarkCheck/> : <Bookmark/>}</Button>
         <Button variant="outline" size="icon-lg" aria-label="Dismiss" title="Dismiss (x)" onClick={() => onDismiss(role)}><X/></Button>
       </div>
-      {error && <div className="mt-4"><Problem retry={load}>{error}</Problem></div>}
+      {error && <div className="mt-4"><Problem retry={load}>{problem}</Problem></div>}
     </header>
 
     <div className="mt-9 grid items-start gap-x-10 gap-y-9 @min-[760px]:grid-cols-[minmax(0,68ch)_minmax(240px,1fr)]">

@@ -9,3 +9,5 @@
 - **Senior role**: a role whose posting asks for at least 2 more years than the resume in use shows. A title such as "Staff" alone does not make one.
 - **Expected pay**: a yearly range in one currency.
 - **Published pay**: what a posting states.
+- **Posting summary**: the skills and years YC's company page gives for a role.
+- **Full posting**: the whole text of a job posting.

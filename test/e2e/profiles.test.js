@@ -94,7 +94,8 @@ test('A second profile is made and opened by keyboard, and each lists its own ro
 });
 
 test('Today and Skill insights follow the profile, and a late report is dropped', async t => {
-  const space = await two(t), { page, base } = space;
+  // Unread, the YC posting is too short for insights, so only the boards are counted.
+  const space = await two(t, { env: { YC_POSTING: 'broken' } }), { page, base } = space;
   await page.goto(base + '/#/today');
   await page.getByRole('region', { name: 'Best matches' }).getByText('AI Engineer').first().waitFor();
   await open(page, 'Backend');

@@ -163,9 +163,9 @@ async function readStartups() {
   update({ yc: { running: true } })
   try {
     for (;;) {
-      const { pending, total, read, notRead, stopped } = await api(about('/api/discover'), {})
+      const { pending, total, read, notRead, stopped, postings, postingsRead } = await api(about('/api/discover'), {})
       await loadJobs()
-      update({ yc: { running: pending, total, read, notRead, stopped } })
+      update({ yc: { running: pending, total, read, notRead, stopped, postings, postingsRead } })
       if (!pending) return
       await new Promise(resolve => setTimeout(resolve, 2000))
     }

@@ -34,6 +34,8 @@ function directory(t, companies, pages) {
   const calls = [];
   t.mock.method(globalThis, 'fetch', async url => {
     if (url.endsWith('/hiring.json')) return Response.json(companies);
+    // Posting pages are covered in posting.test.js. Here none can be read.
+    if (/\/jobs\/./.test(url)) return new Response('', { status: 404 });
     const slug = url.split('/').at(-2);
     calls.push(slug);
     return pages[slug](calls.filter(s => s === slug).length);

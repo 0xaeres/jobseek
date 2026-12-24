@@ -1,6 +1,6 @@
 // Loaded with node --import. Replaces every board and YC request, so tests never reach the network.
 import { setTimeout as sleep } from 'node:timers/promises';
-import { company, page, posting } from './yc.js';
+import { company, page, posting, postingPage } from './yc.js';
 
 const asks = `About the role
 You will build and run backend services for our payments product, with a small team in Bengaluru.
@@ -10,6 +10,13 @@ Strong Python and Go
 Experience with observability and PostgreSQL
 Comfort with Node.js
 <img src=x onerror="window.injected=1">`;
+
+// The full posting of the YC role. YC_POSTING=broken fails it, and YC_POSTING=pause asks for an hour's pause.
+// It names no skill the summary lacks, so reading it does not move the role in a list.
+const fullPosting = `About the role
+<p>You will own the APIs that our first customers build on, and the Node.js services behind them.</p>
+<ul><li>Design and run backend services</li><li>Talk to customers about what to build next</li></ul>
+<p>We are a team of five in Bengaluru, and we ship to customers every week.</p>`;
 
 const role = (board, title, extra = {}) => ({ title, jobUrl: `https://jobs.ashbyhq.com/${board}/${encodeURIComponent(title)}`,
   location: 'Bengaluru, India', publishedAt: new Date(Date.now() - 3 * 86400000).toISOString(), descriptionPlain: asks, ...extra });
@@ -39,6 +46,11 @@ globalThis.fetch = async input => {
   if (url.endsWith('/hiring.json')) return Response.json([company('nimbus-ai')]);
   if (url.startsWith('https://www.ycombinator.com/')) {
     await sleep(Number(process.env.YC_DELAY ?? 0));
+    if (url.includes('/jobs/')) {
+      if (process.env.YC_POSTING === 'broken') return new Response('', { status: 500 });
+      if (process.env.YC_POSTING === 'pause') return new Response('', { status: 429, headers: { 'retry-after': '3600' } });
+      return new Response(postingPage(fullPosting));
+    }
     return new Response(page([posting('nimbus-ai', { title: 'Founding Backend Engineer', salaryRange: process.env.YC_PAY ?? '' })]));
   }
   const jobs = boards[url.split('/').at(-1)];

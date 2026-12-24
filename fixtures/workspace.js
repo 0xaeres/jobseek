@@ -38,6 +38,8 @@ export async function workspace(t, browser, { prefs = {}, env = {}, page: option
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   t.after(async () => {
+    // A reply still being changed by a test when it ends is not a failure.
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
     await context.close();
     server.kill();
     await once(server, 'exit');

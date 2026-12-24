@@ -3,6 +3,7 @@ import { insights, studyPlan } from './lib/insights.js';
 import { delivery, gmailCompose, noContact, writeOutreach } from './lib/outreach.js';
 import { research } from './lib/research.js';
 import { build } from './lib/builder.js';
+import { readNow } from './lib/yc.js';
 import { assessListing, getListing, listings, updateListing } from './lib/listings.js';
 import { checkResume, contentHash, createProfile, deleteProfile, linkedSlugs, makeResume, openProfile, preferences, resumeOf, matches, savePreferences, search, splitProfile, storedJobs, unlinkResume, withResumes } from './lib/jobs.js';
 import { runDiscovery, leads } from './lib/discover.js';
@@ -94,7 +95,13 @@ const server = createServer(async (req, res) => {
     if (pathname === '/api/import-preview' && req.method === 'POST')
       return send(res, 200, 'text/html; charset=utf-8', render(validate(await body(req))));
     if (pathname === '/api/research' && req.method === 'POST') return json(res, 200, await research(await body(req)));
-    if (pathname === '/api/build' && req.method === 'POST') return json(res, 200, await build(await body(req)));
+    if (pathname === '/api/build' && req.method === 'POST') {
+      const input = await body(req);
+      // Without its text the builder would draft from the web page of a role whose posting could not be read.
+      if (input?.application && !String(input.jobText ?? '').trim() && listings().some(job => job.summaryOnly && job.url === input.jobUrl))
+        throw new HttpError(422, 'Paste the job description. Jobseek could not read this posting.');
+      return json(res, 200, await build(input));
+    }
     if (pathname === '/api/preferences' && req.method === 'GET') return settings(res, preferences(profile));
     if (pathname === '/api/preferences' && req.method === 'PUT') return settings(res, savePreferences(await body(req), profile));
     if (pathname === '/api/search-profiles' && req.method === 'POST') return settings(res, createProfile(await body(req), profile), 201);
@@ -120,12 +127,15 @@ const server = createServer(async (req, res) => {
     const job = /^\/api\/jobs\/([a-f0-9]+)(\/assess)?$/.exec(pathname);
     // `resume` identifies the text a fit result belongs to, so a result is never shown for another one.
     if (job && !job[2] && req.method === 'GET') {
+      await readNow(job[1]);
       let resume = null;
       try { resume = contentHash(resumeOf(profile)); } catch { /* the posting can still be read */ }
       return json(res, 200, { ...getListing(job[1]), resume });
     }
     if (job?.[2] && req.method === 'POST') {
-      const { provider } = await body(req) ?? {}, resume = resumeOf(profile);
+      const { provider } = await body(req) ?? {};
+      await readNow(job[1]);
+      const resume = resumeOf(profile);
       return json(res, 200, { ...await assessListing(job[1], resume, provider), resume: contentHash(resume) });
     }
     if (job && !job[2] && req.method === 'PUT') return json(res, 200, updateListing(job[1], await body(req)));

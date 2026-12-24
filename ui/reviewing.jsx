@@ -7,7 +7,7 @@ import { Input } from './components/input'
 import { Textarea } from './components/textarea'
 import { elsewhere, place, plain, wordDiff } from './edits'
 import { Ask, Choice, ExternalLink, Loading, Monogram, Offline, Page, Problem, TaskStatus } from './parts'
-import { ask, basis, begin, check, dropHeld, edit, end, goTo, save, started, takeHeld, useReview } from './review'
+import { ask, basis, begin, check, dropHeld, edit, end, goTo, review, save, started, takeHeld, useReview } from './review'
 import { cn } from './utils'
 import { quoted } from './profiles'
 import { api, applications, navigate, ownerOf, preferences, profileOf, providers, useProvider, useResource, useTask } from './state'
@@ -224,10 +224,13 @@ export function NewApplication({ jobId }) {
     const start = { profile: current.id, profileName: current.name, instruction: current.focus }
     if (!jobId) return begin('new', start)
     let here = true
-    api('/api/jobs/' + jobId).then(({ url, company, title, location, description }) => here && begin('new', { ...start, jobId, url, company: companyName(company), title, location,
-      text: [companyName(company), title, location, description].join('\n').slice(0, 16000) }), err => here && setError(err.message))
+    // A summary is not a posting, so the text is left for the reader to paste.
+    api('/api/jobs/' + jobId).then(({ url, company, title, location, description, summaryOnly }) => here && begin('new', { ...start, jobId, url, company: companyName(company), title, location, summaryOnly,
+      text: summaryOnly ? '' : [companyName(company), title, location, description].join('\n').slice(0, 16000) }), err => here && setError(err.message))
     return () => { here = false }
   }
+  // An untouched draft without its posting is started again, so the posting is tried again.
+  useEffect(() => { const draft = review('new'); if (jobId && draft?.summaryOnly && !started(draft)) end('new') }, [jobId])
   useEffect(() => load(), [jobId, mine, current?.id, current?.focus])
   const title = item?.proposal ? 'Review your application' : 'New application'
   if (error) return <Page title={title}><Problem retry={() => load()}>{error === 'Listing not found' ? 'This role is no longer stored. Go back to Jobs and choose another.' : error}</Problem></Page>
@@ -248,12 +251,12 @@ export function NewApplication({ jobId }) {
     {item.jobId && <div className="-mt-4 mb-5">{role}</div>}
     <Reply id="new" item={item}/>
   </Page>
-  const posting = <Labelled label={item.jobId ? 'Posting text' : 'Or paste the job description'}><Textarea rows={item.jobId ? 14 : 8} maxLength={16000} value={item.text} onChange={e => edit('new', { text: e.target.value })}/></Labelled>
+  const posting = <Labelled label={item.jobId ? 'Posting text' : 'Or paste the job description'}><Textarea rows={item.jobId ? 14 : 8} maxLength={16000} required={item.summaryOnly} aria-describedby={item.summaryOnly ? 'unread' : undefined} value={item.text} onChange={e => edit('new', { text: e.target.value })}/></Labelled>
   return <Page title={title} help="An assistant drafts resume edits, a cover letter and an email. You review each one before anything is saved.">
     {deleted}
     <Card className="max-w-[760px]"><CardContent><form className="grid gap-6" onSubmit={e => { e.preventDefault(); ask('new', provider) }}>
       {item.jobId ? <div className="wrap-anywhere">{role}
-        <details className="mt-4"><summary className="w-fit text-sm text-muted-foreground">Read or edit the posting text</summary><div className="mt-3">{posting}</div></details></div>
+        {item.summaryOnly ? <div className="mt-4 grid gap-3"><p id="unread" className="text-caution">Jobseek could not read this posting. Paste it here.</p>{posting}</div> : <details className="mt-4"><summary className="w-fit text-sm text-muted-foreground">Read or edit the posting text</summary><div className="mt-3">{posting}</div></details>}</div>
         : <><Labelled label="Job link"><Input type="url" placeholder="https://…" maxLength={3000} value={item.url} onChange={e => edit('new', { url: e.target.value })}/></Labelled>{posting}</>}
       <Labelled label="Focus or extra facts (optional)"><Textarea rows={3} maxLength={4000} value={item.instruction} onChange={e => edit('new', { instruction: e.target.value })}
         placeholder="Lead with the retrieval work. I can start in March."/></Labelled>
