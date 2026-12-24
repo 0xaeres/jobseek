@@ -120,6 +120,8 @@ export const jobs = createStore({ rows: null, waiting: null, search: {}, yc: {} 
 const update = changes => jobs.set({ ...jobs.get(), ...changes })
 let edits = 0
 const listed = job => !job.dismissed && (job.status !== 'closed' || job.saved || job.applied)
+// A senior role waits behind its button, unless it is saved or applied.
+export const held = job => job.senior && !job.saved && !job.applied
 
 export async function loadJobs(replace = false) {
   const before = edits, profile = here()
@@ -133,9 +135,10 @@ export async function loadJobs(replace = false) {
   const fresh = new Map(results.map(job => [job.id, job]))
   const shown = new Set(rows.map(job => job.id))
   const added = results.filter(job => !shown.has(job.id))
-  // Counted apart, because general roles may be hidden.
-  const general = added.filter(job => job.focus === '').length
-  update({ rows: rows.map(job => fresh.get(job.id) ?? job), waiting: added.length ? { added: added.length - general, general, results } : null })
+  // Counted apart, because general and senior roles may be hidden.
+  const senior = added.filter(held).length
+  const general = added.filter(job => job.focus === '' && !job.senior).length
+  update({ rows: rows.map(job => fresh.get(job.id) ?? job), waiting: added.length ? { added: added.length - general - senior, general, senior, results } : null })
 }
 export function showWaiting() {
   const state = new Map(jobs.get().rows.map(job => [job.id, job]))

@@ -23,9 +23,15 @@ boards.bulk = Array.from({ length: 300 }, (_, i) => role('bulk', `Backend Engine
 // Roles that name mobile work in the title or the duties, and general titles that name no kind at all.
 const plain = asks.replace('backend services for our payments product', 'our payments product').replace('backend experience', 'experience');
 const general = ['Software Engineer II', 'Founding Engineer', 'Product Engineer'].map(title => role('mixed', title, { descriptionPlain: plain }));
-boards.mixed = [role('mixed', 'Android Engineer'), role('mixed', 'iOS Engineer', { publishedAt: undefined, descriptionPlain: asks.replace('3+', '9+') }),
+boards.mixed = [role('mixed', 'Android Engineer'), role('mixed', 'iOS Engineer', { publishedAt: undefined, descriptionPlain: asks.replace('3+', '7+') }),
   role('mixed', 'Software Engineer, Payments', { descriptionPlain: plain + '\nBuild our mobile apps.' }), ...general];
 boards.general = general;
+// For a mobile search: one role of each group, and boards where the focused or every role asks for far more years.
+const far = plain.replace('3+', '15+');
+const senior = [role('senior', 'iOS Engineer', { descriptionPlain: far }), role('senior', 'Product Engineer', { descriptionPlain: far })];
+boards.senior = senior;
+boards.topheavy = [senior[0], general[1]];
+boards.ladder = [role('ladder', 'Android Engineer', { descriptionPlain: plain }), general[1], ...senior];
 boards.many = [role('many', 'Android Engineer'), ...Array.from({ length: 300 }, (_, i) => role('many', `Software Engineer ${i + 1}`, { descriptionPlain: plain }))];
 
 globalThis.fetch = async input => {

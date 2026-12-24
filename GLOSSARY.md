@@ -6,5 +6,6 @@
 - **Profile resume**: a copy of the master resume linked to one search profile.
 - **Focused role**: its title, or the duties in its posting, name one of the profile's role kinds or preferred title terms.
 - **General role**: an engineering title where neither does.
+- **Senior role**: a role whose posting asks for at least 2 more years than the resume in use shows. A title such as "Staff" alone does not make one.
 - **Expected pay**: a yearly range in one currency.
 - **Published pay**: what a posting states.

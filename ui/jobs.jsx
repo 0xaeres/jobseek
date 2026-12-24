@@ -11,7 +11,7 @@ import { FirstVisit, PreferencesForm } from './preferences'
 import { Switcher, useCurrentRanking } from './profiles'
 import { Reader } from './reader'
 import { Startups } from './startups'
-import { applications, changeJob, navigate, preferences, refreshJobs, shortcutsOpen, showWaiting, useJobs, useResource, useStore } from './state'
+import { applications, changeJob, held, navigate, preferences, refreshJobs, shortcutsOpen, showWaiting, useJobs, useResource, useStore } from './state'
 import { age, and, companyName, count, payLabel, whereabouts } from './text'
 import { cn } from './utils'
 
@@ -52,7 +52,7 @@ function Activity({ state: { search, yc } }) {
 
 const Row = memo(function Row({ job, selected, onOpen }) {
   // Most roles state no pay, so only the reader says so.
-  const labels = [job.focus === '' && 'General title', job.payFit && job.payFit.place !== 'unknown' && payLabel(job.payFit), job.ycBatch && 'YC ' + job.ycBatch, job.funding && 'Funded ' + new Date(job.funding.date).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })].filter(Boolean)
+  const labels = [job.focus === '' && 'General title', job.senior && 'Senior role', job.payFit && job.payFit.place !== 'unknown' && payLabel(job.payFit), job.ycBatch && 'YC ' + job.ycBatch, job.funding && 'Funded ' + new Date(job.funding.date).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })].filter(Boolean)
   const gone = job.status === 'closed' ? 'No longer listed' : job.status === 'unknown' ? 'May no longer be open' : ''
   return <div role="option" id={'job-' + job.id} aria-selected={selected} onClick={() => onOpen(job.id)}
     className={cn('lazy-row flex cursor-default gap-3 rounded-lg px-3 py-3', selected ? 'bg-wash' : 'hover:bg-muted')}>
@@ -84,6 +84,7 @@ function Roles({ prefs, state, selected }) {
   const [show, setShow] = useState('all')
   const [band, setBand] = useState('any')
   const [general, setGeneral] = useState(sessionStorage.general === 'true')
+  const [senior, setSenior] = useState(sessionStorage.senior === 'true')
   const [undo, setUndo] = useState(null)
   const help = useStore(shortcutsOpen), setHelp = shortcutsOpen.set
   const [adjusting, setAdjusting] = useState(false)
@@ -92,6 +93,7 @@ function Roles({ prefs, state, selected }) {
   const { rows, waiting, search } = state
   sessionStorage.filter = text
   sessionStorage.general = general
+  sessionStorage.senior = senior
 
   const sent = useMemo(() => new Set(saved.filter(a => a.status !== 'draft' && a.jobUrl).map(a => a.jobUrl)), [saved])
   const present = useMemo(() => (rows ?? []).filter(job => !job.dismissed)
@@ -103,15 +105,24 @@ function Roles({ prefs, state, selected }) {
       return words.every(word => line.includes(word))
     })
   }, [present, text])
-  const mine = matching.filter(j => j.inProfile), generals = mine.filter(j => !j.focus)
-  // A text search looks through general titles too, and marks each one.
-  const searching = text.trim() !== '', everything = general || searching
-  const groups = { all: [...mine.filter(j => j.focus), ...everything ? generals : []], saved: matching.filter(j => j.saved), applied: matching.filter(j => j.applied) }
+  // Each role is in one group: a general role that is senior counts as senior.
+  const mine = matching.filter(j => j.inProfile), seniors = mine.filter(j => j.senior)
+  const focused = mine.filter(j => j.focus && !j.senior), generals = mine.filter(j => !j.focus && !j.senior)
+  // A text search looks through general titles and senior roles too, and marks each one.
+  const searching = text.trim() !== '', withGeneral = general || searching, withSenior = senior || searching
+  const groups = { all: [...focused, ...withGeneral ? generals : [], ...withSenior ? seniors : seniors.filter(j => !held(j))],
+    saved: matching.filter(j => j.saved), applied: matching.filter(j => j.applied) }
   const inGroup = groups[show]
   const inBand = jobs => band === 'any' ? jobs : jobs.filter(j => j.band === band)
-  const visible = useMemo(() => inBand(inGroup), [matching, show, band, general])
+  const visible = useMemo(() => inBand(inGroup), [matching, show, band, general, senior])
   const spare = show === 'all' && !searching ? inBand(generals).length : 0
-  const unfocused = spare > 0 && !present.some(j => j.focus)
+  const older = show === 'all' && !searching ? inBand(seniors.filter(held)).length : 0
+  // Says why the top of the list holds no role of the kind asked for.
+  const lead = show !== 'all' || searching || present.some(j => j.focus && !held(j)) ? null
+    : spare > 0 ? present.some(j => j.focus)
+      ? ['Every role of the kind you want is senior', 'The general titles below may still fit. Senior roles wait under them.']
+      : ['No role here names the kind you want', 'The general titles below may still fit. Read a posting to see what the work is.']
+    : older > 0 && !present.some(j => j.inProfile && !held(j)) ? ['Only senior roles here', 'Nothing else fits this search profile right now.'] : null
   const id = selected || visible[0]?.id
   const job = present.find(j => j.id === id)
 
@@ -141,16 +152,26 @@ function Roles({ prefs, state, selected }) {
     } catch (error) { setUndo({ error: error.message }) }
   }
 
-  const toggleGeneral = () => {
-    setGeneral(!general)
+  const reveal = (shown, set) => () => {
+    set(!shown)
     // The button moves below the roles it shows, so the list takes the keyboard where they start.
-    if (!general) list.current.focus({ preventScroll: true })
+    if (!shown) list.current.focus({ preventScroll: true })
   }
-  const onlyGeneral = waiting?.added === 0 && !everything
+  // Counted without the filters, which the button clears.
+  const arriving = waiting && waiting.added + (general ? waiting.general : 0) + (senior ? waiting.senior : 0)
+  // When nothing new would appear, the button opens the hidden group that holds it.
+  const only = arriving === 0 ? !general && waiting.general ? 'general' : 'senior' : null
   const showNew = () => {
-    if (!onlyGeneral) { showWaiting(); pane.current.scrollTop = 0; return }
-    const first = waiting.results.find(j => j.focus === '' && !rows.some(row => row.id === j.id))
-    flushSync(() => { showWaiting(); setGeneral(true); setShow('all'); setBand('any') })
+    // The roles counted must not stay behind a filter.
+    setText(''); setShow('all'); setBand('any')
+    if (!only) {
+      showWaiting()
+      pane.current.scrollTop = 0
+      return
+    }
+    const wanted = only === 'senior' ? held : j => j.focus === '' && !j.senior
+    const first = waiting.results.find(j => wanted(j) && !rows.some(row => row.id === j.id))
+    flushSync(() => { showWaiting(); (only === 'senior' ? setSenior : setGeneral)(true) })
     document.getElementById('job-' + first.id)?.scrollIntoView({ block: 'center' })
   }
 
@@ -212,21 +233,22 @@ function Roles({ prefs, state, selected }) {
       {!rows?.length && <Notices state={state}/>}
       <div className="relative flex min-h-0 flex-1 flex-col">
         <div ref={pane} className="min-h-0 flex-1 overflow-y-auto">
-        {unfocused && <div className="grid gap-1 px-5 pt-5 pb-2"><p className="font-medium">No role here names the kind you want</p>
-          <p className="text-muted-foreground">The general titles below may still fit. Read a posting to see what the work is.</p></div>}
+        {lead && <div className="grid gap-1 px-5 pt-5 pb-2"><p className="font-medium">{lead[0]}</p>
+          <p className="text-muted-foreground">{lead[1]}</p></div>}
         <div ref={list} role="listbox" aria-label="Roles" tabIndex={0} aria-activedescendant={job && visible.includes(job) ? 'job-' + id : undefined}
           aria-busy={loading || empty} className="grid grid-cols-[minmax(0,1fr)] content-start gap-0.5 p-2 -outline-offset-2!">
           {loading || empty ? Array.from({ length: 9 }, (_, i) => <div key={i} role="presentation" className="grid h-[68px] content-center gap-2 px-3">
             <Skeleton className="h-3.5 w-4/5"/><Skeleton className="h-3 w-1/2"/></div>)
             : visible.map(job => <Row key={job.id} job={job} selected={job.id === id} onOpen={open}/>)}
         </div>
-        {!loading && !empty && visible.length === 0 && !unfocused && !(search.error && !rows) && <Empty none={none} show={show} clear={() => { setText(''); setBand('any'); setShow('all') }}/>}
-        {spare > 0 && <div className={cn('grid justify-items-start gap-2 px-5 pt-3 pb-5', waiting && 'pb-16')}>
-          <Button variant="outline" aria-describedby="general-titles" onClick={toggleGeneral}>{general ? 'Hide general titles' : `Show ${count(spare, 'general title')}`}</Button>
-          <p id="general-titles" className="text-sm text-muted-foreground">Engineering roles whose title and duties do not name the kind you want.</p></div>}
+        {!loading && !empty && visible.length === 0 && !lead && !(search.error && !rows) && <Empty none={none} show={show} clear={() => { setText(''); setBand('any'); setShow('all') }}/>}
+        {spare > 0 && <Held id="general-titles" noun="general title" total={spare} shown={general} onToggle={reveal(general, setGeneral)} last={waiting && !older}>
+          Engineering roles whose title and duties do not name the kind you want.</Held>}
+        {older > 0 && <Held id="senior-roles" noun="senior role" total={older} shown={senior} onToggle={reveal(senior, setSenior)} last={waiting}>
+          Roles that ask for at least 2 more years than the resume in use shows.</Held>}
         </div>
         {waiting && <Button className="absolute bottom-4 left-1/2 -translate-x-1/2 shadow-float" onClick={showNew}>
-          Show {onlyGeneral ? count(waiting.general, 'new general title') : count(waiting.added + (everything ? waiting.general : 0), 'new role')}</Button>}
+          Show {only ? count(waiting[only], only === 'senior' ? 'new senior role' : 'new general title') : count(arriving, 'new role')}</Button>}
       </div>
       {rows?.length > 0 && <Notices state={state} hasRows/>}
       {undo && <Notice error={undo.error} undo={undo.job && restore} close={() => setUndo(null)}>Dismissed {undo.job?.title}</Notice>}
@@ -242,6 +264,13 @@ function Roles({ prefs, state, selected }) {
       <Button variant="outline" className="mt-5" onClick={() => setHelp(false)}>Close</Button>
     </Dialog>
   </div>
+}
+
+// The button below the list that shows or hides one group of roles, and says what is in it.
+function Held({ id, noun, total, shown, onToggle, last, children }) {
+  return <div className={cn('grid justify-items-start gap-2 px-5 pt-3 pb-5', last && 'pb-16')}>
+    <Button variant="outline" aria-describedby={id} onClick={onToggle}>{shown ? `Hide ${noun}s` : `Show ${count(total, noun)}`}</Button>
+    <p id={id} className="text-sm text-muted-foreground">{children}</p></div>
 }
 
 function Notices({ state: { search }, hasRows }) {

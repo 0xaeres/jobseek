@@ -40,10 +40,13 @@ export function today({ draft, prefs, apps = [], roles = [] }, now = new Date())
   const started = new Set(apps.map(app => app.jobUrl).filter(Boolean))
   const fresh = roles.filter(job => !job.dismissed && !job.applied && job.status !== 'closed' && !started.has(job.url))
   for (const job of fresh.filter(job => job.saved)) steps.push({ key: job.id, kind: 'tailor', place: job.inProfile ? 'tailor' : 'elsewhere', title: `Tailor an application to ${companyName(job.company)}`, about: job.title, why: 'You saved this role. Jobseek drafts the resume edits, letter and email for you to review.', action: 'Start application', href: 'applications/new/' + job.id })
-  const unread = fresh.filter(job => !job.saved)
-  const best = [...unread.filter(job => job.focus), ...unread.filter(job => !job.focus)].slice(0, 3)
+  // Focused, then general, then senior. A senior role is offered only when nothing else is left.
+  const tier = job => job.senior ? 2 : job.focus ? 0 : 1
+  const unread = fresh.filter(job => !job.saved).sort((a, b) => tier(a) - tier(b) || !a.focus - !b.focus)
+  const best = unread.filter(job => job.senior === unread[0].senior).slice(0, 3)
   const [first] = best
-  if (first?.focus) steps.push({ key: 'read', kind: 'read', title: `Read your best match, at ${companyName(first.company)}`, about: first.title, why: 'It ranks highest against your resume and preferences. Save it, start an application or dismiss it.', action: 'Read the role', href: 'jobs/' + first.id })
+  if (first?.senior) steps.push({ key: 'read', kind: 'read', place: 'general', title: `Read a senior role, at ${companyName(first.company)}`, about: first.title, why: 'Only senior roles are left. This one asks for at least 2 more years than your resume shows.', action: 'Read the role', href: 'jobs/' + first.id })
+  else if (first?.focus) steps.push({ key: 'read', kind: 'read', title: `Read your best match, at ${companyName(first.company)}`, about: first.title, why: 'It ranks highest against your resume and preferences. Save it, start an application or dismiss it.', action: 'Read the role', href: 'jobs/' + first.id })
   else if (first) steps.push({ key: 'read', kind: 'read', place: 'general', title: `Read a role with a general title, at ${companyName(first.company)}`, about: first.title, why: 'The posting does not name the kind of role you want, but it ranks highest of those left. Read it to see what the work is.', action: 'Read the role', href: 'jobs/' + first.id })
   else if (prefs?.chosen && !fresh.length) steps.push({ key: 'search', kind: 'search', title: 'Look for more startups', why: 'No open roles are waiting for you. Describe the kind of company you want and an assistant searches for it.', action: 'Find startups', href: 'jobs/startups' })
   const place = step => order.indexOf(step.place ?? step.kind)
