@@ -51,7 +51,7 @@ export function Application({ slug, tab }) {
   if (!resume) return <Page title="Application">{problem ? <Problem retry={doc.load}>{problem}</Problem> : <Loading label="Loading the application" className="h-16"/>}</Page>
   const part = parts(meta, noContact)
   const shown = tab === 'review' ? 'resume' : tab in tabs ? tab : ''
-  return <main inert={held} className="w-full px-5 pt-5 pb-20 sm:px-6">
+  return <main inert={held} className={cn('page pt-5 pb-20', tab === 'review' && '[--page:60rem]')}>
     <div className="flex justify-between gap-4">{back}<span role="status" className="text-sm text-muted-foreground">{states[state]}</span></div>
     <header className="mt-5 flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
       <div className="min-w-0 wrap-anywhere"><h1 className="text-2xl leading-tight font-semibold tracking-tight text-balance">{meta.title || slug}</h1>
@@ -135,7 +135,7 @@ function Overview({ app, doc, resume, noContact, update }) {
   return <div className="cols">
     <Next app={app} doc={doc} noContact={noContact} update={update}/>
     <div className="cols items-start">
-      <Card as="section" aria-label="Checklist" className="lg:col-span-4 lg:col-start-9 lg:row-start-1 wide:col-span-3 wide:col-start-10">
+      <Card as="section" aria-label="Checklist" className="lg:col-span-4 lg:col-start-9 lg:row-start-1">
         <CardHeader className="sm:px-5"><CardTitle>Checklist</CardTitle></CardHeader>
         <ul className="px-2 py-3">{list.map(([state, text, tab]) => {
           const [Icon, colour, name] = marks[state]
@@ -143,13 +143,13 @@ function Overview({ app, doc, resume, noContact, update }) {
             <Icon size={16} className={'mt-0.5 shrink-0 ' + colour}/><span className="min-w-0">{text}<span className="sr-only">, {name}</span></span></a></li>
         })}</ul>
       </Card>
-      <div className="grid gap-4 lg:col-span-8 lg:row-start-1 wide:contents">
-        <Card as="section" aria-label="Requirements and evidence" className="wide:col-span-5 wide:col-start-1 wide:row-start-1">
+      <div className="grid gap-(--gutter) lg:col-span-8 lg:row-start-1">
+        <Card as="section" aria-label="Requirements and evidence">
           <CardHeader><div className="flex flex-wrap items-center justify-between gap-2"><CardTitle>Requirements and evidence</CardTitle>
             {app.requirements?.length > 0 && <span className="flex gap-2"><Badge>{app.requirements.length - gaps} met</Badge>{gaps > 0 && <Badge variant="caution">{count(gaps, 'gap')}</Badge>}</span>}</div></CardHeader>
           <CardContent>{app.requirements?.length ? <Requirements requirements={app.requirements} resume={resume}/>
             : <><p className="text-muted-foreground">No requirements were compared for this copy yet.</p><a className={buttonVariants({ variant: 'outline', className: 'mt-4' })} href={`#/applications/${app.slug}/review`}><Sparkles/>Compare with the posting</a></>}</CardContent></Card>
-        <Card as="section" aria-label="Posting" className="wide:col-span-4 wide:col-start-6 wide:row-start-1">
+        <Card as="section" aria-label="Posting">
           <CardHeader><CardTitle>Posting</CardTitle></CardHeader>
           <CardContent className="max-w-[76ch] text-[0.9375rem] leading-[1.6] wrap-anywhere">{posting.length ? <Blocks posting={posting}/> : <p className="text-muted-foreground">No posting text is stored with this application.</p>}</CardContent></Card>
       </div>

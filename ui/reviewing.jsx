@@ -179,7 +179,7 @@ export function Builder({ id, what, start }) {
   useEffect(() => { if (!item || !started(item) && item.instruction !== instruction) begin(id, start) }, [id, item, instruction])
   if (!item) return null
   if (item.proposal) return <Reply id={id} item={item}/>
-  return <Card className="max-w-[960px]"><CardContent><form className="grid gap-5" onSubmit={e => { e.preventDefault(); ask(id, provider) }}>
+  return <Card><CardContent><form className="grid gap-5" onSubmit={e => { e.preventDefault(); ask(id, provider) }}>
     <Labelled label="Focus or extra facts (optional)"><Textarea rows={4} maxLength={4000} value={item.instruction} onChange={e => edit(id, { instruction: e.target.value })}
       placeholder="Target applied AI roles. Focus on retrieval quality and latency."/></Labelled>
     <p className="text-sm text-muted-foreground wrap-anywhere">Leave this blank for a general review of what changed, how you measured it and what you did yourself. {providers[provider]} receives {what}, including your name. It does not receive your email, phone or links in your contact details.</p>
@@ -191,7 +191,7 @@ export function Builder({ id, what, start }) {
 
 const reviewHelp = 'The builder suggests edits to your resume. You decide on each one before anything changes.'
 export const ResumeReview = ({ detail }) => detail ? <ProfileReview key={detail} slug={detail}/>
-  : <Page title="Ask the builder" help={reviewHelp} actions={<a className="link text-sm" href="#/resume">Back to master resume</a>}><Builder id="master" what="your master resume"/></Page>
+  : <Page narrow title="Ask the builder" help={reviewHelp} actions={<a className="link text-sm" href="#/resume">Back to master resume</a>}><Builder id="master" what="your master resume"/></Page>
 
 // The first review of a profile's resume starts from what its profile looks for. Nothing is sent until the reader asks.
 function ProfileReview({ slug }) {
@@ -200,9 +200,9 @@ function ProfileReview({ slug }) {
   // Once unlinked it is an ordinary copy, whose review has its own page.
   const other = prefs && !owner
   useEffect(() => { if (other) navigate(`applications/${slug}/review`, true) }, [other, slug])
-  if (!owner) return <Page title="Ask the builder">{error && !prefs ? <Problem retry={preferences.load}>{error}</Problem> : <Loading label="Loading the resume" rows={3} className="h-16"/>}</Page>
+  if (!owner) return <Page narrow title="Ask the builder">{error && !prefs ? <Problem retry={preferences.load}>{error}</Problem> : <Loading label="Loading the resume" rows={3} className="h-16"/>}</Page>
   const instruction = [`Aim this resume at these kinds of role: ${owner.roleFamilies.join(', ').slice(0, 3000)}.`, owner.focus && `What to lead with: ${owner.focus}`].filter(Boolean).join('\n')
-  return <Page title={<span className="wrap-anywhere">Resume for {owner.name}</span>} help={reviewHelp} actions={<a className="link text-sm" href={'#/resume/' + slug}>Edit it yourself</a>}>
+  return <Page narrow title={<span className="wrap-anywhere">Resume for {owner.name}</span>} help={reviewHelp} actions={<a className="link text-sm" href={'#/resume/' + slug}>Edit it yourself</a>}>
     <Builder id={'copy:' + slug} what={`your ${quoted(owner.name)} resume`} start={{ own: true, instruction }}/></Page>
 }
 
@@ -233,28 +233,28 @@ export function NewApplication({ jobId }) {
   useEffect(() => { const draft = review('new'); if (jobId && draft?.summaryOnly && !started(draft)) end('new') }, [jobId])
   useEffect(() => load(), [jobId, mine, current?.id, current?.focus])
   const title = item?.proposal ? 'Review your application' : 'New application'
-  if (error) return <Page title={title}><Problem retry={() => load()}>{error === 'Listing not found' ? 'This role is no longer stored. Go back to Jobs and choose another.' : error}</Problem></Page>
-  if (other) return <Page title="You have an unsaved draft">
+  if (error) return <Page narrow title={title}><Problem retry={() => load()}>{error === 'Listing not found' ? 'This role is no longer stored. Go back to Jobs and choose another.' : error}</Problem></Page>
+  if (other) return <Page narrow title="You have an unsaved draft">
     <p className="max-w-[60ch] text-muted-foreground">{[item.title, item.company].filter(Boolean).join(' at ') || 'Another application'} is not saved yet. Starting this role discards it.</p>
     <div className="mt-5 flex flex-wrap gap-2"><Button onClick={() => navigate('applications/new', true)}>Continue that draft</Button>
       <Button variant="destructive" onClick={() => load(true)}>Discard it and start this role</Button></div>
   </Page>
-  if (!item && !prefs && unread) return <Page title={title}><Problem retry={preferences.load}>{unread}</Problem></Page>
-  if (!item || !mine) return <Page title={title}><Loading label="Loading the role" rows={3} className="h-16"/></Page>
+  if (!item && !prefs && unread) return <Page narrow title={title}><Problem retry={preferences.load}>{unread}</Problem></Page>
+  if (!item || !mine) return <Page narrow title={title}><Loading label="Loading the role" rows={3} className="h-16"/></Page>
   const role = <div className="flex items-center gap-3.5"><Monogram name={item.company} className="size-10"/><div className="min-w-0"><p className="text-lg font-medium">{item.title}, {item.company}</p><p className="text-muted-foreground">{item.location && <>{whereabouts(item.location)} · </>}<ExternalLink href={item.url}>Original posting</ExternalLink></p></div></div>
   const { gone, slug, name } = basis(item, prefs)
   const deleted = gone && <p role="status" className="mb-6 flex max-w-[76ch] gap-2 rounded-lg bg-caution-wash px-4 py-3 text-caution wrap-anywhere"><CircleAlert size={16} className="mt-0.5 shrink-0"/><span>The search profile {quoted(item.profileName)} was deleted. {item.base
     ? 'This draft keeps the resume it started with, so you can still revise and save it.' : 'This application now starts from your master resume.'}</span></p>
-  if (item.proposal) return <Page title={title}>
+  if (item.proposal) return <Page narrow title={title}>
     {deleted}
     {!item.jobId && item.title && <p className="-mt-6 mb-2 text-muted-foreground wrap-anywhere">{[item.title, item.company].filter(Boolean).join(', ')}</p>}
     {item.jobId && <div className="-mt-4 mb-5">{role}</div>}
     <Reply id="new" item={item}/>
   </Page>
   const posting = <Labelled label={item.jobId ? 'Posting text' : 'Or paste the job description'}><Textarea rows={item.jobId ? 14 : 8} maxLength={16000} required={item.summaryOnly} aria-describedby={item.summaryOnly ? 'unread' : undefined} value={item.text} onChange={e => edit('new', { text: e.target.value })}/></Labelled>
-  return <Page title={title} help="An assistant drafts resume edits, a cover letter and an email. You review each one before anything is saved.">
+  return <Page narrow title={title} help="An assistant drafts resume edits, a cover letter and an email. You review each one before anything is saved.">
     {deleted}
-    <Card className="max-w-[960px]"><CardContent><form className="grid gap-6" onSubmit={e => { e.preventDefault(); ask('new', provider) }}>
+    <Card><CardContent><form className="grid gap-6" onSubmit={e => { e.preventDefault(); ask('new', provider) }}>
       {item.jobId ? <div className="wrap-anywhere">{role}
         {item.summaryOnly ? <div className="mt-4 grid gap-3"><p id="unread" className="text-caution">Jobseek could not read this posting. Paste it here.</p>{posting}</div> : <details className="mt-4"><summary className="w-fit text-sm text-muted-foreground">Read or edit the posting text</summary><div className="mt-3">{posting}</div></details>}</div>
         : <><Labelled label="Job link"><Input type="url" placeholder="https://…" maxLength={3000} value={item.url} onChange={e => edit('new', { url: e.target.value })}/></Labelled>{posting}</>}

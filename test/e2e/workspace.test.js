@@ -325,15 +325,23 @@ test('Jobs works by keyboard alone and leaves typing alone', async t => {
   await page.getByRole('heading', { name: 'New application' }).waitFor();
 });
 
-test('Settings fill a wide window in three columns', async t => {
-  const { page, base } = await workspace(t, browser, { page: { viewport: { width: 2520, height: 1300 } } });
+test('Every view shares one centred container, and Settings pairs line up', async t => {
+  const { page, base } = await workspace(t, browser, { page: { viewport: { width: 2520, height: 1300 }, reducedMotion: 'reduce' } });
+  const edges = async locator => { const { x, width } = await locator.boundingBox(); return [Math.round(x), Math.round(x + width)]; };
   await page.goto(base + '/#/settings');
-  const box = name => page.getByRole('region', { name, exact: true }).boundingBox();
-  await page.getByRole('region', { name: 'Gmail' }).waitFor();
-  const [profile, boards, refresh] = [await box('Search profile'), await box('Job boards'), await box('Automatic refresh')];
-  assert.ok(profile.x + profile.width < boards.x && boards.x + boards.width < refresh.x);
-  assert.equal(boards.y, refresh.y);
-  assert.ok(2520 - (refresh.x + refresh.width) <= 24);
+  const card = name => page.getByRole('region', { name, exact: true });
+  await card('Search profile').waitFor();
+  const [left, right] = await edges(card('Search profile'));
+  assert.equal(right - left, 1440);
+  // The sidebar and its margin take the first 232px.
+  assert.ok(Math.abs((left - 232) - (2520 - right)) <= 1);
+  const [assistant, gmail] = [await card('Assistant').boundingBox(), await card('Gmail').boundingBox()];
+  assert.deepEqual([assistant.y, assistant.height, assistant.width], [gmail.y, gmail.height, gmail.width]);
+  assert.deepEqual([(await edges(card('Assistant')))[0], (await edges(card('Gmail')))[1]], [left, right]);
+  await openJobs(page, base);
+  assert.deepEqual([(await edges(page.getByRole('region', { name: 'Role list' })))[0], (await edges(page.getByRole('region', { name: 'Role', exact: true })))[1]], [left, right]);
+  await page.goto(base + '/#/resume');
+  assert.equal((await edges(page.getByRole('region', { name: 'Preview' })))[1], right);
 });
 
 test('The app is dark in a light system, and Settings change assistant, preferences and boards', async t => {

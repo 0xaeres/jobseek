@@ -2,6 +2,7 @@
 
 /* The only place colours are defined. Jobseek is dark only. */
 :root {
+  --gutter: clamp(1rem, 0.6rem + 0.7vw, 1.5rem);
   color-scheme: dark;
   /* The still colour field behind every screen. `peak` is its brightest point, so text that is readable there is readable anywhere. */
   --night: #0d1020;
@@ -57,7 +58,6 @@
   --color-destructive: var(--bad);
   --color-scrim: var(--scrim);
   --breakpoint-rail: 56.25rem;
-  --breakpoint-wide: 120rem;
   --text-xs: 0.75rem;
   --text-sm: 0.8125rem;
   --text-base: 0.9375rem;
@@ -147,10 +147,17 @@ select option { background: #1f2042; }
   *, ::before, ::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }
 
-/* The page grid: 12 columns, 16px gutters. A child fills the row until it is given a col-span. */
+/* Every page sits in one centred container, so titles, panels and cards share the same edges. Forms set --page to be narrower. */
+@utility page {
+  width: 100%;
+  max-width: calc(var(--page, 90rem) + 2 * var(--gutter));
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+/* 12 columns. A child fills the row until it is given a col-span. */
 @utility cols {
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
-  gap: 1rem;
+  gap: var(--gutter);
   :where(& > *) { grid-column: 1 / -1; min-width: 0; }
 }

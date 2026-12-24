@@ -68,17 +68,17 @@ export function Import({ item, doc, first, replaces, done }) {
       done()
     } catch (error) { setState({ error: error.message }) }
   }
-  if (item.draft) return <Page title={title}>
+  if (item.draft) return <Page narrow title={title}>
     <p className="max-w-[68ch] text-muted-foreground">Compare it with your original. {first && !replaces ? 'Nothing is saved yet.' : 'Saving replaces your current master resume. Saved applications keep their own copies.'}</p>
     <iframe srcDoc={item.html} sandbox="" title="Imported resume preview" className="mt-5 h-[60dvh] w-full rounded-xl border bg-(--sheet)"/>
     {state.error && <div className="mt-4"><Problem>{state.error}</Problem></div>}
     <div className="mt-5 flex flex-wrap gap-2"><Button disabled={state.busy} onClick={save}>{state.busy ? 'Saving…' : first ? 'Save master resume' : 'Replace master resume'}</Button>
       <Button variant="outline" disabled={state.busy} onClick={() => { forget('import:' + item.id); put({ draft: null }) }}>Back to the text</Button>{cancel}</div>
   </Page>
-  if (item.reading) return <Page title={title}><p className="mb-4 text-muted-foreground">Reading {item.name}…</p><Loading label={'Reading ' + item.name} rows={3}/><div className="mt-5">{cancel}</div></Page>
-  if (item.error) return <Page title={title}>{field}<Problem action={<Button size="sm" onClick={choose}>Choose another file</Button>}>{item.name}: {item.error}</Problem><div className="mt-5">{cancel}</div></Page>
-  return <Page title={title}>
-    <Card className="max-w-[760px]"><CardContent><form className="grid gap-5" onSubmit={e => { e.preventDefault(); build(provider) }}>
+  if (item.reading) return <Page narrow title={title}><p className="mb-4 text-muted-foreground">Reading {item.name}…</p><Loading label={'Reading ' + item.name} rows={3}/><div className="mt-5">{cancel}</div></Page>
+  if (item.error) return <Page narrow title={title}>{field}<Problem action={<Button size="sm" onClick={choose}>Choose another file</Button>}>{item.name}: {item.error}</Problem><div className="mt-5">{cancel}</div></Page>
+  return <Page narrow title={title}>
+    <Card><CardContent><form className="grid gap-5" onSubmit={e => { e.preventDefault(); build(provider) }}>
       <label className="grid gap-1.5 text-sm font-medium">{item.name ? `Text found in ${item.name}` : 'Paste your existing resume'}
         <Textarea rows={14} required value={item.text} disabled={task.running} onChange={e => put({ text: e.target.value })}/></label>
       <Choice label="Assistant" options={providers} value={provider} onChange={setProvider}/>

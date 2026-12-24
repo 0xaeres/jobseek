@@ -29,9 +29,9 @@ export function Today() {
   const searching = state.search.running && !state.rows?.length
   const live = apps.filter(app => openStatuses.includes(app.status))
   const saved = (state.latest ?? []).filter(job => job.saved && !job.applied).length
-  return <main className="cols min-h-full p-4">
+  return <main className="page cols min-h-full py-4">
     <h1 className="sr-only">Today</h1>
-    <div className={cn('flex flex-col gap-4', best.length > 1 && 'lg:col-span-7')}>
+    <div className={cn('flex flex-col gap-(--gutter)', best.length > 1 && 'lg:col-span-7')}>
       <Hero step={first && !(searching && first.kind === 'search') ? first : searching
         ? { title: 'Reading the job boards', why: 'Your first roles appear here in about a minute.' }
         : { title: 'Nothing needs you right now', why: 'Jobseek shows the next step here when a follow-up is due or a new role fits.' }} state={prefs.chosen && state} short={live.length > 0}/>

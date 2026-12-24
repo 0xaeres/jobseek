@@ -24,7 +24,7 @@ export function Startups({ profile }) {
     return { roles }
   })
   const roles = task.value?.roles ?? []
-  return <div className="overflow-y-auto"><div className="grid gap-8 px-5 pt-2 pb-16 sm:px-6">
+  return <div className="overflow-y-auto"><div className="page grid gap-8 pt-2 pb-16">
     <Card><CardContent><form onSubmit={e => { e.preventDefault(); search(provider) }} className="grid gap-4">
       <label className="grid gap-2 text-lg font-semibold">What kind of startup are you looking for?
         <Textarea rows={3} maxLength={500} value={request} onChange={e => { setRequest(e.target.value); sessionStorage.request = e.target.value }}
@@ -48,7 +48,7 @@ export function Startups({ profile }) {
         {error && !data ? <Problem retry={leads.load}>{error}</Problem>
           : !data ? <Loading label="Loading companies" rows={3} className="h-24"/>
           : data.length === 0 ? <Empty icon={Building2} title="No companies yet">Describe what you want above and run a search.</Empty>
-          : <ul className="cols">{data.map(lead => <Card as="li" key={lead.name} className="p-5 wrap-anywhere wide:not-only:col-span-6">
+          : <ul className="cols">{data.map(lead => <Card as="li" key={lead.name} className="p-5 wrap-anywhere xl:not-only:col-span-6">
             <div className="flex flex-wrap items-center gap-2"><h3 className="mr-auto text-base font-semibold">{lead.name}</h3>{lead.funding && <Badge>{lead.funding.round} announced {day(lead.funding.date)}</Badge>}</div>
             <p className="mt-2 max-w-[68ch]">{lead.reason}</p>
             <p className="mt-2 text-sm text-caution">Unconfirmed: {lead.why[0].toLowerCase() + lead.why.slice(1)}.</p>

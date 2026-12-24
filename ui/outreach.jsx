@@ -38,7 +38,7 @@ const when = at => new Date(at).toLocaleString('en-GB', { dateStyle: 'medium', t
 const attachment = name => (name.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 60) || 'candidate') + '-resume.pdf'
 
 export function Outreach({ app, doc, resume, noContact, update }) {
-  if (noContact) return <Card as="section" className="max-w-[760px]" aria-label="Outreach">
+  if (noContact) return <Card as="section" aria-label="Outreach">
     <CardHeader><CardTitle>This posting asks applicants not to make direct contact</CardTitle>
       <CardDescription>Writing anyway could count against you, so Jobseek does not research contacts, draft an email or send one for this role. Apply through the posting instead.</CardDescription></CardHeader>
     <CardContent><ExternalLink href={app.jobUrl}>Open the original posting</ExternalLink></CardContent>

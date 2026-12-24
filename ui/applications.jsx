@@ -69,14 +69,14 @@ export function Applications() {
       : data.length === 0 ? <Empty icon={Files} title={kept ? `Start with ${kept.title} at ${companyName(kept.company)}` : 'No applications yet'}
         action={<a href={kept ? '#/applications/new/' + kept.id : '#/jobs'} className={buttonVariants()}>{kept ? 'Tailor application' : 'Go to Jobs'}<ArrowRight/></a>}>
         {kept ? 'It is the strongest role you saved.' : 'Open a role in Jobs and choose Tailor application.'} Jobseek drafts a resume copy, a cover letter and an email for you to review.</Empty>
-      : <div className="cols items-start gap-y-10">
+      : <div className="grid gap-10">
         {Object.entries(open).map(([status, label]) => {
           const list = group(status)
-          return list.length > 0 && <section key={status} aria-label={label} className="wide:not-only:col-span-6">
+          return list.length > 0 && <section key={status} aria-label={label}>
             <h2 className="flex items-center gap-2 text-lg font-semibold">{label} <span className="font-normal text-muted-foreground tabular-nums">{list.length}</span></h2>{rows(list)}
           </section>
         })}
-        {finished.length > 0 && <details className="wide:not-only:col-span-6"><summary className="text-lg font-semibold">Rejected and closed <span className="font-normal text-muted-foreground tabular-nums">{finished.length}</span></summary>{rows(finished)}</details>}
+        {finished.length > 0 && <details><summary className="text-lg font-semibold">Rejected and closed <span className="font-normal text-muted-foreground tabular-nums">{finished.length}</span></summary>{rows(finished)}</details>}
       </div>}
     <Said message={message} close={() => setMessage({})}/>
   </Page>
@@ -84,17 +84,17 @@ export function Applications() {
 
 function Row({ app, setStatus, setDate }) {
   const step = applicationStep(app)
-  return <li className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 gap-y-3 px-4 py-4 sm:px-5 md:grid-cols-[minmax(0,1fr)_auto_9rem]">
+  return <li className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 gap-y-3 px-4 py-4 sm:px-5 lg:grid-cols-[minmax(0,1fr)_auto_9rem]">
     <a href={'#/applications/' + app.slug} className="group/link flex min-w-0 items-center gap-3.5">
       <Monogram name={app.company || app.title}/>
       <span className="min-w-0"><span className="block truncate text-base font-medium group-hover/link:underline">{app.title || app.slug}</span>
-        <span className="block text-sm wrap-anywhere text-muted-foreground">{app.company || 'No company'}, {since(app)[0].toLowerCase() + since(app).slice(1)}</span></span>
+        <span className="block truncate text-sm text-muted-foreground">{app.company || 'No company'}, {since(app)[0].toLowerCase() + since(app).slice(1)}</span></span>
     </a>
     {/* A due follow-up says so on its own button. */}
-    <span className="flex flex-wrap items-center gap-x-1 max-md:order-3 max-md:col-span-2 max-md:-ml-3 empty:hidden">
+    <span className="flex flex-wrap items-center gap-x-1 max-lg:order-3 max-lg:col-span-2 max-lg:-ml-3 empty:hidden">
       {!step.resting && !step.urgent && step.kind !== 'date' && <a href={'#/' + step.href} className={buttonVariants({ variant: 'ghost', size: 'sm', className: 'text-primary hover:text-primary' })}>{step.short}<ChevronRight/></a>}
       {(app.status !== 'draft' || app.followUpAt) && <FollowUp app={app} setDate={setDate}/>}</span>
-    <Status app={app} setStatus={setStatus} className="max-md:w-32"/>
+    <Status app={app} setStatus={setStatus} className="max-lg:w-32"/>
   </li>
 }
 

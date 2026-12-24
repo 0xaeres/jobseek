@@ -21,15 +21,15 @@ export function Jobs({ detail }) {
   const { prefs, error, state } = useJobs()
   const startups = detail === 'startups'
   return <main className="flex h-full flex-col">
-    <header className="flex min-h-17 shrink-0 items-center gap-x-4 gap-y-3 px-4 max-sm:flex-wrap max-sm:py-3.5 sm:px-6">
+    <header className="page flex min-h-17 shrink-0 items-center gap-x-4 gap-y-3 max-sm:flex-wrap max-sm:py-3.5">
       <h1 className="text-xl font-semibold tracking-tight">Jobs</h1>
       <Switcher className="max-sm:order-last max-sm:w-full"/>
       <Tabs label="Jobs" items={[['jobs', 'Roles', !startups], ['jobs/startups', 'Find startups', startups]]}/>
       {prefs?.chosen && <Activity state={state} told={!startups && state.rows}/>}
     </header>
     {startups ? <Startups profile={prefs?.active}/>
-      : error && !prefs ? <div className="p-6"><Problem retry={preferences.load}>{error}</Problem></div>
-      : !prefs ? <div className="w-full max-w-[380px] p-4"><Loading label="Loading roles" className="h-14"/></div>
+      : error && !prefs ? <div className="page py-6"><Problem retry={preferences.load}>{error}</Problem></div>
+      : !prefs ? <div className="page py-4"><Loading label="Loading roles" className="h-14"/></div>
       : prefs.chosen ? <Roles key={prefs.active} prefs={prefs} state={state} selected={detail}/>
       : <div className="overflow-y-auto"><FirstVisit prefs={prefs}/></div>}
   </main>
@@ -221,8 +221,8 @@ function Roles({ prefs, state, selected }) {
   const loading = !rows && !search.error
   const none = show === 'all' && !present.some(j => j.inProfile)
   const empty = rows && none && search.running
-  return <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] gap-4 sm:px-4 sm:pb-4 rail:grid-cols-[minmax(340px,430px)_minmax(0,1fr)]">
-    <section aria-label="Role list" className={cn('glass relative flex min-h-0 flex-col overflow-hidden rounded-xl', selected && 'max-rail:hidden')}>
+  return <div className="page cols min-h-0 flex-1 grid-rows-[minmax(0,1fr)] max-sm:px-0 sm:pb-4">
+    <section aria-label="Role list" className={cn('glass relative flex min-h-0 flex-col overflow-hidden rounded-xl rail:col-span-6 xl:col-span-5 2xl:col-span-4', selected && 'max-rail:hidden')}>
       <div className="grid shrink-0 gap-3 border-b px-4 py-4">
         <div className="flex gap-2">
           <Input ref={filter} type="search" aria-label="Filter roles" placeholder="Filter by role, company or place" value={text} onChange={e => setText(e.target.value)}
@@ -265,7 +265,7 @@ function Roles({ prefs, state, selected }) {
       {(problem || last) && <Notice error={problem} undo={!problem && last.back && undo} close={() => problem ? setProblem('') : setDone([])}>{last?.text}</Notice>}
       <p role="status" className="sr-only">{said}</p>
     </section>
-    <section ref={reader} aria-label="Role" tabIndex={-1} className={cn('glass min-h-0 overflow-y-auto rounded-xl -outline-offset-2!', !selected && 'max-rail:hidden')}>
+    <section ref={reader} aria-label="Role" tabIndex={-1} className={cn('glass min-h-0 overflow-y-auto rounded-xl -outline-offset-2! rail:col-span-6 xl:col-span-7 2xl:col-span-8', !selected && 'max-rail:hidden')}>
       {id ? <Reader key={id} id={id} job={job ?? rows?.find(j => j.id === id)} started={saved.find(a => a.jobUrl && a.jobUrl === job?.url)} onSave={toggle} onDismiss={dismiss}/>
         : loading || empty ? <div className="p-8"><Loading label="Loading the role" className="h-20" rows={4}/></div>
         : <p className="p-8 text-muted-foreground">Choose a role to read it here.</p>}

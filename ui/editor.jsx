@@ -143,7 +143,7 @@ function Workspace({ slug, doc, prefs }) {
   const removed = notice?.resume === resume && notice
   const nothing = readable && !Object.values(resume.basics ?? {}).some(value => text(value).trim()) && !sections.some(([key]) => resume[key]?.length)
   return <main className="flex h-full flex-col">
-    <header className="flex h-17 shrink-0 items-center gap-2 px-4 sm:px-6">
+    <header className="page flex h-17 shrink-0 items-center gap-2">
       {slug && <a href={owner ? '#/resume' : `#/applications/${slug}/resume`} className={cn(buttonVariants({ variant: 'ghost' }), '-ml-2 max-xl:w-8 max-xl:px-0')} title={owner ? 'Master resume' : 'Back to application'}><ArrowLeft/><span className="max-xl:sr-only">{owner ? 'Master resume' : 'Back to application'}</span></a>}
       <h1 className="min-w-0 truncate text-xl font-semibold tracking-tight" title={title}>{title}</h1>
       <span role="status" className="ml-1 shrink-0 text-sm text-muted-foreground">{states[state]}</span>
@@ -154,14 +154,14 @@ function Workspace({ slug, doc, prefs }) {
       </div>
     </header>
     <p role="status" className="sr-only">{said}</p>
-    {!readable ? <div className="max-w-[68ch] p-6 sm:p-8"><Problem retry={doc.load}>Your resume could not be read, so editing is off to protect it. {problem}</Problem></div> : <>
+    {!readable ? <div className="page py-6"><Problem retry={doc.load}>Your resume could not be read, so editing is off to protect it. {problem}</Problem></div> : <>
       <div role="group" aria-label="Show" className="flex shrink-0 gap-0.5 border-b px-4 py-2 sm:px-5 rail:hidden">
         {[['edit', 'Edit'], ['preview', 'Preview']].map(([key, label]) => <Button key={key} variant="ghost" size="sm" aria-pressed={pane === key} onClick={() => setPane(key)} className="aria-pressed:bg-wash">{label}</Button>)}
       </div>
-      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] rail:grid-cols-[minmax(0,11fr)_minmax(0,12fr)] rail:pr-4 rail:pb-4">
-        <section aria-label="Editor" className={cn('flex min-h-0 flex-col', pane !== 'edit' && 'max-rail:hidden')}>
+      <div className="page cols min-h-0 flex-1 grid-rows-[minmax(0,1fr)] max-rail:px-0 rail:pb-4">
+        <section aria-label="Editor" className={cn('flex min-h-0 flex-col rail:col-span-6 rail:-mx-(--gutter)', pane !== 'edit' && 'max-rail:hidden')}>
           {/* Closed while the file is read or replaced, so nothing typed can undo that. */}
-          <div inert={held || loading} className="min-h-0 flex-1 overflow-y-auto px-4 pt-2 pb-20 sm:px-6">
+          <div inert={held || loading} className="min-h-0 flex-1 overflow-y-auto px-(--gutter) pt-2 pb-20">
             {state === 'failed' && <div className="mb-5"><SaveFailed doc={doc} error={error}/></div>}
             <Belongs owner={owner} master={!slug} prefs={prefs}/>
             <Guide resume={resume} slug={slug} prefs={prefs} reveal={reveal} empty={nothing}/>
@@ -170,7 +170,7 @@ function Workspace({ slug, doc, prefs }) {
           {notice?.error ? <Notice error={notice.error} close={() => setNotice(null)}/>
             : removed && <Notice undo={() => { setNotice(null); undo() }} close={() => setNotice(null)}>Removed {removed.what}</Notice>}
         </section>
-        <div className={cn('min-h-0', pane !== 'preview' && 'max-rail:hidden')}><Pages resume={shown} onPick={reveal}/></div>
+        <div className={cn('min-h-0 rail:col-span-6', pane !== 'preview' && 'max-rail:hidden')}><Pages resume={shown} onPick={reveal}/></div>
       </div>
     </>}
   </main>

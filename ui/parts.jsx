@@ -53,8 +53,9 @@ export function Offline({ children }) {
   return online ? null : <p role="status" className="flex items-center gap-2 text-sm text-caution"><WifiOff size={16} className="shrink-0"/>You are offline. {children}</p>
 }
 
-export function Page({ title, actions, help, children }) {
-  return <main className="w-full px-5 pb-20 sm:px-6">
+// `narrow` is for forms and reviews, which are read line by line.
+export function Page({ title, actions, help, narrow, children }) {
+  return <main className={cn('page pb-20', narrow && '[--page:60rem]')}>
     <header className="flex min-h-17 flex-wrap items-center justify-between gap-x-6 gap-y-3 py-2">
       <h1 className="min-w-0 text-xl font-semibold tracking-tight text-balance">{title}</h1>{actions}
     </header>

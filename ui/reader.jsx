@@ -72,8 +72,8 @@ export function Reader({ id, job, started, onSave, onDismiss }) {
       {error && <div className="mt-4"><Problem retry={load}>{problem}</Problem></div>}
     </header>
 
-    <div className="mt-9 grid items-start gap-x-10 gap-y-9 @min-[760px]:grid-cols-[minmax(0,68ch)_minmax(240px,1fr)]">
-      {job && <Card as="aside" aria-label="Why it ranks here" className="@min-[760px]:col-start-2 @min-[760px]:row-start-1">
+    <div className="cols mt-9 items-start gap-y-9">
+      {job && <Card as="aside" aria-label="Why it ranks here" className="@min-[760px]:col-span-5 @min-[760px]:col-start-8 @min-[760px]:row-start-1">
         <CardHeader className="flex flex-wrap items-center justify-between gap-2 sm:px-5"><CardTitle as="h3" className="text-base">Why it ranks here</CardTitle><MatchBadge job={job} long/></CardHeader>
         <CardContent className="sm:px-5">
         <ul className="grid max-w-[60ch] gap-2.5">{job.reasons.map(reason => <li key={reason} className="flex gap-2"><Reason text={reason}/><span className="min-w-0">{sentence(reason)}</span></li>)}</ul>
@@ -92,7 +92,7 @@ export function Reader({ id, job, started, onSave, onDismiss }) {
         </div></CardContent>
       </Card>}
 
-      <div className="min-w-0 max-w-[68ch] @min-[760px]:col-start-1 @min-[760px]:row-start-1">
+      <div className="max-w-[68ch] @min-[760px]:col-span-7 @min-[760px]:row-start-1">
         {(task.running || task.error || task.value) && <Card as="section" aria-label="Your fit" className="mb-9"><CardContent>
           <TaskStatus task={task} doing="Checking your fit" start={check}/>
           {task.value && !task.running && !task.error && (!full ? <Loading label="Loading your fit" rows={1}/> : full.resume === task.value.resume ? <Fit fit={task.value}/>

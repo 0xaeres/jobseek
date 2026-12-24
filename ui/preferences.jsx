@@ -154,26 +154,36 @@ export function PreferencesForm({ prefs, full, onSaved }) {
       onSaved?.()
     } catch (error) { setState({ error: error.message, changed: true }) }
   }
-  return <form onSubmit={save} className="grid gap-5">
-    {full && <Text label="Profile name" value={draft.name ?? prefs.name} onChange={set('name')} required maxLength={40}/>}
-    {full && <div className="grid gap-4"><RoleKinds value={kinds} onChange={next => { setState({ changed: true }); setEdited(next) }} ready={prefs.readyKinds} found={found}/>
-      <Split prefs={prefs} found={found} edited={!!(edited || state.changed || state.busy)}/></div>}
-    <Employers value={draft.employerType} onChange={employerType => { setState({ changed: true }); setDraft({ ...draft, employerType }) }}/>
-    <ExpectedPay value={payText} onChange={next => { setState({ changed: true }); setEditedPay(next) }}/>
-    {full && <div className="grid gap-1">
-      <Check checked={draft.preferYC} onChange={set('preferYC')}>Prefer YC companies</Check>
-      <Check checked={draft.preferRecentlyFunded} onChange={set('preferRecentlyFunded')}>Prefer companies funded in the last {prefs.fundingWindowDays} days</Check>
-    </div>}
-    {full && <Text label="Preferred title terms" value={draft.roles} onChange={set('roles')} maxLength={300} placeholder="platform, retrieval" hint="These raise a role in the ranking. Leave blank for none."/>}
+  // In Settings the form is wide enough for two halves. In the Jobs popover it is one column.
+  const cell = cn('grid content-start', full && 'lg:col-span-6'), half = cn(cell, 'gap-5')
+  const places = <>
     <Text label="Locations" value={draft.locations} onChange={set('locations')} hint="Separate with commas."/>
     <label className="grid gap-1.5 text-sm font-medium">Workplace
       <Select value={draft.workplace} onChange={set('workplace')}>
         <option value="any">Any</option><option value="remote">Remote</option><option value="hybrid">Hybrid</option><option value="onsite">On-site</option>
       </Select>
     </label>
-    {full && <label className="grid gap-1.5 text-sm font-medium">What to lead with
+  </>
+  return <form onSubmit={save} className={full ? 'cols gap-y-6' : 'grid gap-5'}>
+    {full && <div className={half}>
+      <Text label="Profile name" value={draft.name ?? prefs.name} onChange={set('name')} required maxLength={40}/>
+      <div className="grid gap-4"><RoleKinds value={kinds} onChange={next => { setState({ changed: true }); setEdited(next) }} ready={prefs.readyKinds} found={found}/>
+        <Split prefs={prefs} found={found} edited={!!(edited || state.changed || state.busy)}/></div>
+      {places}
+    </div>}
+    <div className={half}>
+      <Employers value={draft.employerType} onChange={employerType => { setState({ changed: true }); setDraft({ ...draft, employerType }) }}/>
+      <ExpectedPay value={payText} onChange={next => { setState({ changed: true }); setEditedPay(next) }}/>
+      {!full && places}
+    </div>
+    {full && <div className={cell}><Text label="Preferred title terms" value={draft.roles} onChange={set('roles')} maxLength={300} placeholder="platform, retrieval" hint="These raise a role in the ranking. Leave blank for none."/></div>}
+    {full && <label className={cn(cell, 'gap-1.5 text-sm font-medium')}>What to lead with
       <Textarea rows={2} maxLength={500} value={draft.focus} onChange={set('focus')} placeholder="Retrieval quality and latency work."/>
       <span className="text-xs font-normal text-muted-foreground">Fills the focus field of a new application, where you can change it. It does not affect ranking.</span></label>}
+    {full && <div className="grid gap-1">
+      <Check checked={draft.preferYC} onChange={set('preferYC')}>Prefer YC companies</Check>
+      <Check checked={draft.preferRecentlyFunded} onChange={set('preferRecentlyFunded')}>Prefer companies funded in the last {prefs.fundingWindowDays} days</Check>
+    </div>}
     <div className={full && 'grid gap-4 border-t pt-5'}>
       {full && <h3 className="font-semibold">Shared by all your search profiles</h3>}
       <Text label="Companies to leave out" value={draft.excludedCompanies} onChange={set('excludedCompanies')} placeholder="None" hint={'Separate with commas.' + (full ? '' : ' Shared by all your search profiles.')}/>
