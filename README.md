@@ -24,6 +24,10 @@ Jobseek keeps the openings and your applications in one app, and checks what the
 
 Jobseek reads the public Greenhouse, Lever and Ashby boards you choose, along with Y Combinator company pages. It scores each role on your Mac and explains the score in plain English. "You have 5.5 years of work history. It asks for 3." If a skill is in your list but nowhere in your work, it says that too.
 
+<p align="center"><img src="docs/images/reasons.webp" width="560" alt="The reasons behind a score of 81, and the points for role, skills, experience, location, employer and freshness."></p>
+
+You can open the score and see the points for each part. Here the skills got 12 of 25.
+
 The score compares your resume and preferences with the posting. It does not predict whether you will get the job.
 
 ## Know who to follow up with
@@ -52,9 +56,14 @@ Jobseek saves the application only when you tell it to, and it never applies for
 
 Once Jobseek has read 20 matching roles from five companies, it compares what they ask for with your resume. Sometimes you already describe the work in different words. Sometimes you list a skill without saying where you used it. Jobseek points out both, and lists the skills your resume does not touch yet. It never adds a skill to your resume.
 
+## Edit your resume beside the printed page
+
+![The resume editor. The fields of one job are on the left and the A4 page is on the right.](docs/images/resume.webp)
+
+You type on the left and see the A4 page on the right. The PDF breaks where the preview does, and Jobseek tells you when you run past one page. If a bullet says what you did but not what came of it, a note under it asks "What changed because of this?"
+
 ## Also in the app
 
-- A resume editor beside the printed A4 pages. The PDF breaks where the preview does.
 - Up to eight search profiles, each with its own kinds of role, expected pay and resume.
 - A search for people to contact, with the page each address came from. The email opens in your Gmail and you press Send.
 
