@@ -257,7 +257,7 @@ Corners follow size. Panels and dialogs use 20px, menus 15px, large buttons and 
 
 Icons are Lucide outlines, usually 16px, with 18px in the sidebar and 12 to 14px in small marks. A company is shown by its initial in a small rounded square, so a list can be scanned by employer.
 
-The app icon still shows the J mark in emerald on a near-black tile. The mark in the sidebar is white.
+The app icon shows the white J mark on the colour field, with violet light from the top right and teal from the bottom left. The light is a little brighter than in the app, so the tile stands out in the Dock. The mark in the sidebar is the same white J.
 
 ## Components
 
