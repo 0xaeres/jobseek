@@ -1,6 +1,6 @@
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
 import { lowContrast, resume, workspace } from '../../fixtures/workspace.js';
@@ -220,7 +220,7 @@ test('The letter saves itself, survives a failed save and warns before closing',
   await saved(page).waitFor();
   assert.equal((await meta()).letter, 'I like this role.');
   await page.frameLocator('iframe[title="Cover letter preview"]').getByText('I like this role.').waitFor();
-  await page.getByText('4 words, 176 short of 180 to 240.').waitFor();
+  await page.getByText('4 words, 166 short of 170 to 240.').waitFor();
   assert.equal(await warns(page), false);
   await page.route('**/documents', route => route.fulfill({ status: 500, json: { error: 'disk full' } }));
   await letterBox(page).fill('Kept text.');
@@ -709,4 +709,153 @@ test('A resume over one page says so wherever its PDF is offered, and still down
   assert.equal(await page.getByText(/prints on \d/).count(), 0, short.slug);
   assert.equal(await page.locator('body > iframe').count(), 0);
   assert.deepEqual(errors, []);
+});
+
+const story = 'I wrote a retry queue after a vendor kept timing out.';
+const unseen = 'Your resume does not show that this happened.';
+const unread = 'The second read did not finish, so check what this says about your work yourself.';
+const secondRead = (space, ...sentences) => writeFileSync(join(space.dir, 'second.json'),
+  sentences[0] === 'fail' ? 'fail' : JSON.stringify({ unsupported: sentences.map(sentence => ({ sentence, why: 'Not there.' })) }));
+
+test('A sentence the second read marks stays amber through review and saving until it is confirmed', async t => {
+  const space = await open(t), { page, api } = space;
+  secondRead(space, story);
+  await draft(space, { ...reply, question: '', letter: story, outreach: 'Subject: Hello\n\n' + story });
+  await step(page, /Cover letter/);
+  await claims(page, 'cover letter').getByText(unseen).waitFor();
+  await page.getByText('1 word', { exact: false }).count();
+  await step(page, /Email/);
+  await claims(page, 'message').getByText(unseen).waitFor();
+  assert.equal(await page.getByText(unread).count(), 0);
+  // Edited away, then typed back, before saving.
+  await step(page, /Cover letter/);
+  await letterBox(page).fill('Something else.');
+  await claims(page, 'cover letter').getByRole('listitem').waitFor({ state: 'detached' });
+  await letterBox(page).fill(story);
+  await claims(page, 'cover letter').getByText(unseen).waitFor();
+  await step(page, /Save/);
+  await button(page, 'Save application').click();
+  await page.waitForURL('**/#/applications/example-backend-engineer');
+  await page.goto(space.base + '/#/applications/example-backend-engineer/letter');
+  await page.reload();
+  await claims(page, 'cover letter').getByText(unseen).waitFor();
+  await page.getByRole('button', { name: 'I can support this: ' + story }).click();
+  await page.waitForFunction(() => !document.querySelector('.mirror mark'));
+  await page.reload();
+  await letterBox(page).waitFor();
+  assert.equal(await page.locator('.mirror mark').count(), 0);
+  const { meta } = await api('/api/variants/example-backend-engineer');
+  assert.deepEqual(meta.claims.filter(c => c.warning).map(c => c.document), ['outreach']);
+});
+
+test('A failed second read keeps the draft and says so on the review and outreach pages', async t => {
+  const space = await open(t), { page, assistant, api } = space;
+  secondRead(space, 'fail');
+  await draft(space, { ...reply, question: '' });
+  await page.getByText(unread).waitFor();
+  await step(page, /Cover letter/);
+  assert.equal(await letterBox(page).inputValue(), letter);
+  await button(page, 'Discard').click();
+  await button(page, 'Discard draft').click();
+  const { slug, meta } = await application(space, 'outreach', { unsupported: [{ document: 'outreach', text: story }] });
+  assistant('claude', 'reply', { outreach: 'Subject: First\n\n' + story });
+  await expand(page, /The email/);
+  await button(page, 'Draft email with Claude Code').click();
+  await page.getByText(unread).waitFor();
+  await page.waitForFunction(() => document.querySelector('textarea[aria-label=Message]').value);
+  // Written text is replaced only by choice, and the new draft brings its own marks.
+  secondRead(space, story);
+  assistant('claude', 'reply', { outreach: 'Subject: Second\n\n' + story });
+  await button(page, 'Draft email with Claude Code').click();
+  await page.getByRole('heading', { name: 'New draft' }).waitFor();
+  assert.equal(await page.getByText(unread).count(), 0);
+  await button(page, 'Replace my email').click();
+  await claims(page, 'message').getByText(unseen).waitFor();
+  assert.deepEqual((await meta()).unsupported, [{ document: 'outreach', text: story }]);
+  secondRead(space, 'fail');
+  await button(page, 'Draft email with Claude Code').click();
+  await button(page, 'Keep my email').click();
+  assert.deepEqual((await meta()).unsupported, [{ document: 'outreach', text: story }]);
+  // The notice stands above the steps, so it shows with every one of them closed.
+  const opened = page.getByRole('main').getByRole('button', { expanded: true });
+  while (await opened.count()) await opened.first().click();
+  await page.getByText(unread).waitFor();
+  // Leaving the page does not lose it, and only a read that succeeds clears it.
+  await page.getByRole('navigation', { name: 'Application' }).getByRole('link', { name: 'Overview' }).click();
+  await page.getByRole('navigation', { name: 'Application' }).getByRole('link', { name: 'Outreach' }).click();
+  await page.getByText(unread).waitFor();
+  secondRead(space);
+  await expand(page, /The email/);
+  await button(page, 'Draft email with Claude Code').click();
+  await page.getByText(unread).waitFor({ state: 'detached' });
+  assert.equal((await api('/api/variants/' + slug)).meta.lastSent, undefined);
+});
+
+test('Revising a saved application sends its research facts and only ever adds marks', async t => {
+  const space = await open(t), { page, api, assistant } = space;
+  const fact = 'Example moved its builds to one shared cache.';
+  const { slug, meta } = await application(space, 'review', { letter: story, unsupported: [{ document: 'letter', text: story }],
+    findings: { people: [], facts: [{ fact, source: 'https://team.example/about', date: '2026-11-03' }] } });
+  const next = 'I rebuilt the queue overnight.';
+  secondRead(space, next);
+  assistant('claude', 'reply', { ...reply, question: '', edits: [], letter: next, outreach: '' });
+  await button(page, 'Review with Claude Code').click();
+  await step(page, /Cover letter/);
+  assert.ok(readFileSync(join(space.dir, 'prompt'), 'utf8').includes(fact));
+  await claims(page, 'cover letter').getByText(unseen).waitFor();
+  // Keeping the saved letter keeps its marks.
+  await page.getByRole('radio', { name: 'Keep the saved one' }).check();
+  await button(page, 'Apply to this application').click();
+  await page.waitForURL(`**/#/applications/${slug}/resume`);
+  assert.ok((await meta()).unsupported.some(mark => mark.text === story));
+  await page.goto(`${space.base}/#/applications/${slug}/review`);
+  assert.match(await page.getByRole('main').innerText(), /receives this resume copy, its posting, letter, email and saved company research/);
+  await button(page, 'Review with Claude Code').click();
+  await step(page, /Cover letter/);
+  await button(page, 'Apply to this application').click();
+  await page.waitForURL(`**/#/applications/${slug}/resume`);
+  assert.deepEqual((await meta()).unsupported.map(mark => mark.text), [story, next]);
+  assert.ok((await api('/api/variants/' + slug)).meta.claims.some(c => c.text === next && c.warning === 'Not in your resume'));
+});
+
+test('A new version held back by typing brings its marks when it is used', async t => {
+  const space = await open(t), { page, assistant } = space;
+  await draft(space, { ...reply, letter: 'First letter.', outreach: '' });
+  const release = await hold(page, '**/api/build');
+  secondRead(space, story);
+  assistant('claude', 'reply', { ...reply, letter: story, outreach: '' });
+  await button(page, 'Revise with Claude Code').click();
+  await step(page, /Cover letter/);
+  await letterBox(page).fill('My own words.');
+  release();
+  await button(page, 'Use the new version').click();
+  await claims(page, 'cover letter').getByText(unseen).waitFor();
+});
+
+test('A revision that returns the saved letter unchanged still marks it', async t => {
+  const space = await open(t), { page, assistant } = space;
+  const { slug, meta } = await application(space, 'review', { letter: story });
+  secondRead(space, story);
+  assistant('claude', 'reply', { ...reply, question: '', edits: [], letter: story, outreach: '' });
+  await button(page, 'Review with Claude Code').click();
+  // An unchanged letter has no step of its own, and its mark is saved all the same.
+  await button(page, 'Apply to this application').click();
+  await page.waitForURL(`**/#/applications/${slug}/resume`);
+  assert.deepEqual((await meta()).unsupported, [{ document: 'letter', text: story }]);
+});
+
+test('A letter read later does not clear the notice for an email that was not read', async t => {
+  const space = await open(t), { page, assistant } = space;
+  secondRead(space, 'fail');
+  await draft(space);
+  await page.getByText(unread).waitFor();
+  secondRead(space);
+  assistant('claude', 'reply', { ...reply, outreach: '' });
+  await step(page, /Your fit/);
+  await button(page, 'Revise with Claude Code').click();
+  await page.getByText('Revising the draft', { exact: false }).waitFor({ state: 'detached' });
+  await page.getByText(unread).waitFor();
+  assistant('claude', 'reply', reply);
+  await button(page, 'Revise with Claude Code').click();
+  await page.getByText(unread).waitFor({ state: 'detached' });
 });

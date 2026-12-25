@@ -11,10 +11,10 @@ import { splitEmail } from './edits'
 import { openInGmail } from './gmail'
 import { TooLong } from './pages'
 import { Download, ExternalLink, Offline, Problem, TaskStatus } from './parts'
-import { api, forget, gmail, providers, run, useProvider, useResource, useTask } from './state'
+import { api, createStore, forget, gmail, providers, run, useProvider, useResource, useStore, useTask } from './state'
 import { day, followUp, httpsUrl, inDays } from './text'
 import { cn } from './utils'
-import { EmailEditor } from './writing'
+import { EmailEditor, Unchecked } from './writing'
 
 // One step of the page. A closed step says what it holds, so only the one in hand takes room.
 function Step({ n, title, help, summary, done, open, toggle, next, children }) {
@@ -35,6 +35,8 @@ const Source = ({ href, date }) => <><ExternalLink href={href}>{site(href)}</Ext
 // An address counts only with the page that publishes it.
 const published = person => person.email && httpsUrl(person.emailSource)
 const when = at => new Date(at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })
+// By application: the second read of the last email draft did not finish. Only one that does clears it.
+const unread = createStore({})
 // The same name the server gives the attachment.
 const attachment = name => (name.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 60) || 'candidate') + '-resume.pdf'
 
@@ -73,9 +75,13 @@ function Steps({ app, doc, resume, update }) {
     return true
   })
   const choose = person => doc.change({ founder: person.name.trim().split(/\s+/)[0].slice(0, 80), recipient: published(person) ? person.email : '' })
+  const missed = useStore(unread)[slug]
   const draft = provider => run('email:' + slug, provider, async provider => {
     await doc.flush()
-    const { outreach } = await api('/api/gmail/draft', { slug, provider })
+    const { outreach, unsupported, unchecked } = await api('/api/gmail/draft', { slug, provider })
+    unread.set({ ...unread.get(), [slug]: unchecked.length > 0 })
+    // Marks are kept even if the draft is not: one applies only while its sentence is in the email.
+    if (unsupported.length) doc.change({ unsupported: [...doc.get().meta.unsupported ?? [], ...unsupported] })
     const now = splitEmail(doc.get().meta.outreach)
     // Anything already written, before or during the wait, is replaced only by choice.
     if (now.subject.trim() || now.body.trim()) return { outreach }
@@ -89,6 +95,7 @@ function Steps({ app, doc, resume, update }) {
 
   return <div className="cols items-start">
     <div className="grid grid-cols-[minmax(0,1fr)] gap-3 lg:col-span-7">
+      {missed && <Unchecked/>}
       <Step {...step(0)} title="Who to write to" summary={recipient || 'No address yet'} help="A founder who hires at a small company, or the hiring manager at a larger one.">
         <div className="grid justify-items-start gap-2">
           <Button variant="outline" disabled={finding.running} className="h-auto min-h-9 max-w-full py-1.5 whitespace-normal" onClick={() => research(provider)}><Search/>Research company and contacts with {providers[provider]}</Button>
@@ -128,7 +135,7 @@ function Steps({ app, doc, resume, update }) {
       <Step {...step(2)} title="The email" summary={subject || 'Not written yet'}>
         <div className="grid justify-items-start gap-2">
           <Button variant="outline" disabled={writing.running} onClick={() => draft(provider)}><Sparkles/>Draft email with {providers[provider]}</Button>
-          <p className="max-w-[68ch] text-sm text-muted-foreground">It receives the posting, your name, title and location, work and projects from this copy, the first name, and the fact or note. It does not receive the address.</p>
+          <p className="max-w-[68ch] text-sm text-muted-foreground">It receives the posting, your name, title and location, work and projects from this copy, the first name, and the fact or note. It does not receive the address. It then checks the draft against this copy’s resume without contact details and your follow-up answers.</p>
           <TaskStatus task={writing} doing="Drafting the email" start={draft}/>
         </div>
         {offered && <div role="status" className="rounded-lg bg-raised p-4">

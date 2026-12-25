@@ -19,7 +19,7 @@ import { and, count, httpsUrl, inDays } from './text'
 import { cn } from './utils'
 import { Writing } from './writing'
 
-const letterLength = [180, 240]
+const letterLength = [170, 240]
 const short = letter => words(letter) < letterLength[0]
 const tabs = { '': 'Overview', resume: 'Resume', letter: 'Cover letter', outreach: 'Outreach' }
 const states = { editing: 'Editing', saving: 'Saving', saved: 'Saved' }
@@ -81,7 +81,7 @@ export function Application({ slug, tab }) {
 
 function Review({ slug }) {
   return <><div className="mb-4 flex flex-wrap items-center gap-3"><h2 className="text-lg font-semibold">Ask the builder</h2><a className="link text-sm" href={`#/applications/${slug}/resume`}>Back to resume</a></div>
-    <Builder id={'copy:' + slug} what="this resume copy, its posting, letter and email"/></>
+    <Builder id={'copy:' + slug} what="this resume copy, its posting, letter, email and saved company research"/></>
 }
 
 const flagged = (app, name) => (app.claims ?? []).filter(claim => claim.document === name && claim.warning).length

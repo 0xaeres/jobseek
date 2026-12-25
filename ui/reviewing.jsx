@@ -12,7 +12,7 @@ import { cn } from './utils'
 import { quoted } from './profiles'
 import { api, applications, navigate, ownerOf, preferences, profileOf, providers, useProvider, useResource, useTask } from './state'
 import { and, companyName, count, whereabouts } from './text'
-import { EmailEditor, explain, Writing } from './writing'
+import { EmailEditor, explain, Unchecked, Writing } from './writing'
 
 const Section = ({ title, help, children }) => <Card as="section" aria-label={title}>
   <CardHeader><CardTitle>{title}</CardTitle>{help && <CardDescription>{help}</CardDescription>}</CardHeader>
@@ -92,6 +92,7 @@ function Reply({ id, item }) {
   return <div inert={item.saving}>
     <p role="status" className="max-w-[68ch] text-muted-foreground">{[requirements.length && `${met} of ${count(requirements.length, 'requirement')} supported, ${count(requirements.length - met, 'gap')}`,
       `${keep.filter(Boolean).length} of ${count(edits.length, 'change')} kept`, documents.length > 0 && (item.checkError ? 'claims not checked' : `${count(inUse.length, 'claim')} to check`)].filter(Boolean).join(', ')}.</p>
+    {documents.some(([name]) => item.unchecked[name]) && <div className="mt-4"><Unchecked/></div>}
     <div ref={top} tabIndex={-1} aria-label={`Step ${at + 1} of ${steps.length}, ${steps[at][1]}`} role="group" className="scroll-mt-4 outline-none!">
     {steps.length > 1 && <nav aria-label="Review steps" className="-mx-1 mt-5 overflow-x-auto px-1 py-1"><ol className="flex min-w-max gap-2">{steps.map(([key, label, n, look], i) => <li key={key}>
       <button type="button" aria-current={i === at ? 'step' : undefined} onClick={() => go(i)} className={cn('flex h-10 items-center gap-2 rounded-lg border px-3 text-sm font-medium transition-colors', i === at ? 'border-primary/50 bg-wash text-foreground' : 'text-muted-foreground hover:bg-raised hover:text-foreground')}>
@@ -139,7 +140,7 @@ function Reply({ id, item }) {
         <details className="mt-1"><summary>Read the new version</summary><p className="mt-2 max-w-[68ch] whitespace-pre-wrap wrap-anywhere">{item.held[name]}</p></details>
         <div className="mt-3 flex gap-2"><Button variant="outline" size="sm" onClick={() => takeHeld(id, name)}>Use the new version</Button><Button variant="outline" size="sm" onClick={() => dropHeld(id, name)}>Keep mine</Button></div>
       </div>}
-      {name === 'letter' ? <Writing label="Cover letter" value={item.letter} onChange={letter => edit(id, { letter })} claims={claims.filter(c => c.document === 'letter')} target={[180, 240]}/>
+      {name === 'letter' ? <Writing label="Cover letter" value={item.letter} onChange={letter => edit(id, { letter })} claims={claims.filter(c => c.document === 'letter')} target={[170, 240]}/>
         : <EmailEditor value={item.outreach} onChange={outreach => edit(id, { outreach })} claims={claims.filter(c => c.document === 'outreach')}/>}
     </Section>)}
 

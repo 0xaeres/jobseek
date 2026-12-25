@@ -13,7 +13,7 @@ let turns = 0
 export function begin(key, start = {}) {
   end(key)
   reviews.set({ ...reviews.get(), [key]: { id: ++turns, url: '', text: '', instruction: '', answer: '', answers: [],
-    letter: '', outreach: '', company: '', title: '', use: { letter: true, outreach: true }, held: {}, ...start } })
+    letter: '', outreach: '', company: '', title: '', unsupported: [], unchecked: {}, use: { letter: true, outreach: true }, held: {}, ...start } })
 }
 export function end(key) {
   if (!review(key)) return
@@ -52,7 +52,7 @@ function documents(key) {
   return {
     edits: proposal.edits.map((edit, i) => ({ ...edit, decision: item.keep[i] ? 'accepted' : 'rejected' })), answers,
     ...proposal.requirements.length && { requirements: proposal.requirements },
-    letter: text('letter'), outreach: text('outreach')
+    letter: text('letter'), outreach: text('outreach'), unsupported: item.unsupported
   }
 }
 const whole = item => ({ title: item.title.trim() || 'Application', company: item.company.trim(), jobText: item.proposal.jobText, jobUrl: item.url.trim() })
@@ -101,12 +101,13 @@ async function baseOf(item) {
 }
 async function revise(key, id, provider) {
   const sent = review(key), slug = slugOf(key)
-  let base, saved = null, jobText = sent.text
+  let base, saved = null, jobText = sent.text, facts
   if (slug) {
     await openDocument(slug).flush()
     const { resume, meta } = await api('/api/variants/' + slug)
     base = resume
     jobText = meta.jobText ?? ''
+    facts = meta.findings?.facts
     // A rewrite already under review is still measured against the text it started from.
     const start = name => sent[name] ? sent.saved[name] : meta[name] ?? ''
     saved = { letter: start('letter'), outreach: start('outreach'), answers: meta.answers ?? [] }
@@ -118,7 +119,7 @@ async function revise(key, id, provider) {
   const answers = [...sent.proposal || !saved ? sent.answers : saved.answers]
   if (sent.proposal?.question && sent.answer.trim()) answers.push({ question: sent.proposal.question, answer: sent.answer.trim() })
   const data = await api('/api/build', { provider, resume: base, application: key === 'new', instruction: sent.instruction.trim(), answers,
-    jobUrl: key === 'new' ? sent.url.trim() : '', jobText,
+    jobUrl: key === 'new' ? sent.url.trim() : '', jobText, facts,
     letter: sent.letter || saved?.letter || '', outreach: sent.outreach || saved?.outreach || '' })
   // The resume of a profile has no letter or email.
   if (sent.own) data.letter = data.outreach = ''
@@ -128,11 +129,19 @@ async function revise(key, id, provider) {
   // What was typed in the meantime stays, and the new version waits beside it.
   const fresh = {}, held = {}
   for (const name of ['letter', 'outreach']) if (data[name] && data[name] !== saved?.[name]) (now[name] === sent[name] ? fresh : held)[name] = data[name]
+  // Every mark is kept, because one applies only while its sentence is in the text.
+  const unsupported = [...now.unsupported, ...data.unsupported]
+  // A draft left unread stays noted until a later read of that document succeeds.
+  const unchecked = { ...now.unchecked }
+  for (const name of ['letter', 'outreach']) if (data[name]) {
+    if (!data.unchecked.includes(name)) delete unchecked[name]
+    else if (data[name] !== saved?.[name]) unchecked[name] = true
+  }
   const keep = data.edits.map(edit => {
     const before = now.proposal?.edits.findIndex(old => old.field === edit.field && JSON.stringify(old.after) === JSON.stringify(edit.after)) ?? -1
     return before < 0 ? !edit.warning : now.keep[before]
   })
-  put(key, { started: true, base, saved, proposal: data, keep, held, answers: data.answers, claims: data.claims, ...fresh,
+  put(key, { started: true, base, saved, proposal: data, keep, held, unsupported, unchecked, answers: data.answers, claims: data.claims, ...fresh,
     ...now.answer === sent.answer && { answer: '' },
     ...now.company === sent.company && { company: data.company || now.company },
     ...now.title === sent.title && { title: data.title || now.title } })

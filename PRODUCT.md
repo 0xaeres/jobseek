@@ -6,6 +6,11 @@ Local web app and Mac desktop app for one tech candidate. Node, browser JavaScri
 ## Workflow
 Maintain a master resume by hand or through reviewed AI edits. The editor shows the printed pages beside the text and says when the resume runs past one page. Use one single-column A4 format based on the supplied FDE resume. An application resume should fit one page, and the master may be longer. An application says when its resume runs past one page, and the download is never blocked. Turn a posting into a separate editable resume, cover letter and optional founder or hiring manager message. Ask for missing evidence. Minimize model calls.
 
+## Letters and emails
+A letter has 170 to 240 words and an email 80 to 120. Each shows what the candidate noticed about the product, who they are and why they want the role. Opinions and interests may be inferred from what the candidate built. Events, results and reasons for past decisions come only from the candidate. Before the letter and email, the writer thinks in five private notes, which are never shown or saved. Writing for a saved application also sends its saved research facts.
+
+Every draft gets one extra call, the second read, to the chosen assistant's simple model. It receives the resume without contact details, the follow-up answers, the letter and the email. It never receives the posting. Sentences it cannot find in the resume are marked "Not in your resume" and block Gmail until they are rewritten or confirmed. If the second read does not finish, the draft is still shown and the page says so.
+
 ## Search
 A search profile holds one kind of job search: its kinds of role, places, company type, expected pay and optional resume. Today, Jobs and Skill insights follow the profile on screen, so the candidate thinks about one kind of role at a time. Roles that name what the profile wants come first and general ones wait behind a button, as do roles that ask for at least two years more than the resume shows. Saved, applied and dismissed roles, and applications, are shared by all profiles. Expected pay never leaves the computer. Published pay below it lowers the rank, and missing pay costs nothing.
 

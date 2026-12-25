@@ -18,11 +18,13 @@ test('Blind scoring reverses swapped votes and requires four wins in each catego
   assert.equal(score(cases).keep,false);
 });
 
-import { mkdtempSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-test('Evaluation resumes 36 calls, hides version labels and limits concurrency to three', async () => {
+const postings = Array.from({length:6},(_,i)=>({company:'Company '+i,title:'Engineer',jobText:'Posting '+i+' '.repeat(1)+'builds a search service for teams that need answers from their own documents quickly.'}));
+
+test('Evaluation resumes 36 calls, hides version labels and runs six postings at once', async () => {
   const {evaluate} = await import('../eval/writing.mjs');
   const dir = mkdtempSync(join(tmpdir(),'writing-'));
   let calls = 0, active = 0, peak = 0;
@@ -32,28 +34,49 @@ test('Evaluation resumes 36 calls, hides version labels and limits concurrency t
     await new Promise(resolve=>setImmediate(resolve));
     active--;
   }
-  const writers = ['plain','specific'].map(letter => async () => {
-    await wait();
-    return {letter,outreach:letter};
-  });
+  const sent = [];
+  // Only the new build has a second read.
+  const writers = [async input => { await wait(); sent.push(input.jobText); return {letter:'plain',outreach:'plain email'}; },
+    async () => { await wait(); return {letter:'specific',outreach:'specific email',unsupported:[{document:'letter',text:'specific'}],unchecked:[]}; }];
   const counts = {claude:0,codex:0};
   const judge = async (provider,prompt) => {
     await wait();
     counts[provider]++;
     const data = JSON.parse(prompt.split('\n').at(-1));
     assert.deepEqual(Object.keys(data).sort(),['A','B','posting','resume']);
-    assert.ok(!prompt.includes('private@example.org'));
+    assert.ok(!prompt.includes('private@example.org') && !prompt.includes('unsupported'));
+    for (const point of ['understanding of the product beyond repeating the posting','believable, specific reason this person wants this role',
+      'one coherent picture','sounds? like a person','true to the resume'])
+      assert.match(prompt,new RegExp(point));
     const choice = data.A.letter === 'specific' ? 'A':'B';
     return {letter:choice,email:choice};
   };
-  const postings = Array.from({length:6},(_,i)=>'Posting '+i);
   const resume = {basics:{name:'Candidate',email:'private@example.org'}};
   const run = () => evaluate({writers,judge,dir,postings,resume});
   assert.equal((await run()).keep,true);
   assert.equal((await run()).letters,6);
   assert.equal(calls,36);
   assert.deepEqual(counts,{claude:12,codex:12});
-  assert.equal(peak,3);
+  assert.equal(peak,6);
+  // The writer sees the company and role with the posting, as the app sends them.
+  assert.ok(sent.includes('Company 0\nEngineer\n'+postings[0].jobText));
+  const pair = readFileSync(join(dir,'posting-1.md'),'utf8');
+  for (const part of ['Company 0','plain email','specific email','## Old letter','## New email','Unsupported by the second read','- letter: specific'])
+    assert.ok(pair.includes(part),part);
+  assert.equal(readdirSync(dir).filter(f=>f.endsWith('.md')).length,6);
+});
+
+test('Evaluation reads six postings from a file', async () => {
+  const {readPostings} = await import('../eval/writing.mjs');
+  const file = join(mkdtempSync(join(tmpdir(),'postings-')),'postings.json');
+  const write = value => writeFileSync(file,JSON.stringify(value));
+  write(postings);
+  assert.deepEqual(readPostings(file),postings);
+  for (const bad of [{},postings.slice(1),[...postings,postings[0]],Array(6).fill(postings[0]),
+    [...postings.slice(1),{company:'x',title:'y',jobText:'short'}],[...postings.slice(1),{title:'y',jobText:postings[0].jobText+' z'}]]) {
+    write(bad);
+    assert.throws(()=>readPostings(file),/six/,JSON.stringify(bad).slice(0,80));
+  }
 });
 
 test('Both writers count only new figures',()=>{
@@ -66,4 +89,22 @@ test('Posting numbers support company facts only',()=>{
   const posting = 'Your team supports 500 users.';
   const draft = {letter:posting,outreach:'Supported 500 users at scale.'};
   assert.deepEqual(newFigures(draft,{basics:{}},posting),['500users']);
+});
+
+test('The cache version follows every lib file of both builds and the evaluation itself', async () => {
+  const {version} = await import('../eval/writing.mjs');
+  const roots = [0,1].map(() => mkdtempSync(join(tmpdir(),'root-')));
+  for (const root of roots) {
+    mkdirSync(join(root,'lib'));
+    mkdirSync(join(root,'eval'));
+    for (const file of ['lib/builder.js','lib/impact.js','eval/writing.mjs']) writeFileSync(join(root,file),file);
+  }
+  const self = join(roots[1],'eval/writing.mjs');
+  let last = version(roots,self);
+  assert.equal(version(roots,self),last);
+  for (const file of [join(roots[0],'lib/impact.js'),join(roots[1],'lib/impact.js'),self]) {
+    writeFileSync(file,'changed '+file);
+    assert.notEqual(version(roots,self),last,file);
+    last = version(roots,self);
+  }
 });

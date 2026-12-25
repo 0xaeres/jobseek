@@ -9,15 +9,22 @@ if (dir) { appendFileSync(join(dir, 'calls'), 'x'); writeFileSync(join(dir, 'pid
 let prompt = '';
 process.stdin.setEncoding('utf8');
 for await (const c of process.stdin) prompt += c;
+// The second read is its own call. Its reply comes from second.json, where "fail" stands for a broken CLI.
+const second = prompt.startsWith('Check a cover letter and email');
 if (dir) {
-  writeFileSync(join(dir, 'prompt'), prompt);
-  writeFileSync(join(dir, 'args'), JSON.stringify(process.argv.slice(2)));
+  writeFileSync(join(dir, second ? 'second-prompt' : 'prompt'), prompt);
+  writeFileSync(join(dir, second ? 'second-args' : 'args'), JSON.stringify(process.argv.slice(2)));
 }
 const good = { basics: { name: 'Ada' }, work: [{ name: 'X', highlights: ['did a thing'] }] };
 const env = (result) => JSON.stringify({ type: 'result', is_error: false, result });
 const calls = dir ? readFileSync(join(dir, 'calls'), 'utf8').length : 1;
 
-if (mode === 'ok') console.log(env(JSON.stringify(good)));
+if (mode === 'reply' && second) {
+  const reply = existsSync(join(dir, 'second.json')) ? readFileSync(join(dir, 'second.json'), 'utf8') : '{"unsupported":[]}';
+  if (reply === 'fail') process.exit(1);
+  console.log(process.argv[2] === 'exec' ? reply : env(reply));
+}
+else if (mode === 'ok') console.log(env(JSON.stringify(good)));
 else if (mode === 'structured') console.log(JSON.stringify({ type: 'result', is_error: false, result: '', structured_output: good }));
 else if (mode === 'fenced') console.log(env('```json\n' + JSON.stringify(good) + '\n```'));
 else if (mode === 'bad-then-ok') console.log(env(calls === 1 ? 'not json at all' : JSON.stringify(good)));

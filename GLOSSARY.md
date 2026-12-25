@@ -2,6 +2,7 @@
 
 - **Search profile**: one kind of job search, with its own role kinds, places, employer preference, expected pay and optional resume. In the interface: "search profile", or its name. Avoid: persona, track.
 - **Personal details**: the contact section of the master resume. Avoid: "your profile".
+- **Second read**: the check that marks sentences claiming experience the resume and answers do not show. It runs after a cover letter or email is drafted.
 - **Master resume**: the one complete resume.
 - **Application resume**: the resume copy saved with one application. It should fit one page.
 - **Profile resume**: a copy of the master resume linked to one search profile.

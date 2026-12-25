@@ -6,13 +6,15 @@ import { joinEmail, splitEmail, words } from './edits'
 import { count } from './text'
 
 // The server's wording is part of a saved confirmation, so it is explained here and not changed there.
-const meanings = [[/Rejected edit/, 'It relies on a resume edit you left out'], [/Missing evidence/, 'No line of your resume or answers supports this'],
+const meanings = [[/Not in your resume/, 'Your resume does not show that this happened'], [/Rejected edit/, 'It relies on a resume edit you left out'], [/Missing evidence/, 'No line of your resume or answers supports this'],
   [/Link missing from resume/, 'This link is not in your resume or the posting'],
   [/(?:Confirm new figures or units|Check figures, units or order) \((.+?)\)/, 'Your resume does not show this figure in this way: $1'],
   [/Check terminology or ownership \((.+?)\)/, 'Your resume does not say this about your work: $1'],
   [/Check terminology \((.+?)\)/, 'These words are not in the original line: $1'],
   [/Check removed or reordered measurements/, 'A measurement was removed or moved'], [/Check removed skills/, 'A listed skill was removed']]
 export const explain = warning => meanings.reduce((text, [code, plain]) => text.replace(code, plain), warning).replace(/\.?$/, '.')
+
+export const Unchecked = () => <p role="status" className="flex max-w-[76ch] gap-2 rounded-lg bg-caution-wash px-4 py-3 text-caution"><CircleAlert size={16} className="mt-0.5 shrink-0"/><span>The second read did not finish, so check what this says about your work yourself.</span></p>
 
 const text = 'col-start-1 row-start-1 w-full border px-3 py-2.5 text-[0.9375rem] leading-[1.6] whitespace-pre-wrap wrap-anywhere'
 
@@ -94,7 +96,7 @@ export function EmailEditor({ value, onChange, claims = [], onConfirm }) {
     </div>
     <div>
       <p className="mb-1.5 text-sm font-medium" aria-hidden="true">Message</p>
-      <Writing label="Message" value={body} onChange={body => set({ body })} claims={claims} onConfirm={onConfirm} target={[100, 150]}/>
+      <Writing label="Message" value={body} onChange={body => set({ body })} claims={claims} onConfirm={onConfirm} target={[80, 120]}/>
     </div>
   </div>
 }
