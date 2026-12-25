@@ -118,6 +118,43 @@ test('Today and Skill insights follow the profile, and a late report is dropped'
   await page.getByText(/It has 5 roles/).waitFor();
 });
 
+for (const [view, path, loading, loaded] of [
+  ['today', '/api/variants', 'Working out your next step', page => page.getByRole('region', { name: 'Next step' })],
+  ['insights', '/api/insights', 'Loading skill insights', page => page.getByText(/It has \d+ roles/)],
+]) test(`The profile menu and the new profile form stay open when #/${view} finishes loading`, async t => {
+  const { page, base, errors } = await two(t, { env: { YC_POSTING: 'broken' } });
+  const slow = await hold(page, url => url.pathname === path);
+  await page.goto(`${base}/#/${view}`);
+  await switcher(page).click();
+  const menu = page.getByRole('dialog', { name: 'Search profiles' });
+  await menu.waitFor();
+  await slow.reached;
+  assert.equal(await page.getByText(loading).count(), 1);
+  slow.release();
+  await loaded(page).waitFor();
+  await page.waitForTimeout(300);
+  assert.equal(await menu.isVisible(), true);
+  // The menu follows its button, which moves on Today.
+  const [button, panel] = [await switcher(page).boundingBox(), await menu.boundingBox()];
+  assert.ok(Math.abs(panel.y - button.y - button.height) < 12, `menu at ${panel.y}, button ends at ${button.y + button.height}`);
+  await page.keyboard.press('Escape');
+  await menu.waitFor({ state: 'detached' });
+  assert.equal(await switcher(page).evaluate(e => e === document.activeElement), true);
+
+  const again = await hold(page, url => url.pathname === path);
+  await page.reload();
+  await switcher(page).click();
+  await menu.getByRole('button', { name: 'New profile' }).click();
+  await page.getByLabel('Name', { exact: true }).fill('Half typed');
+  await again.reached;
+  assert.equal(await page.getByText(loading).count(), 1);
+  again.release();
+  await page.getByText(loading).waitFor({ state: 'detached' });
+  await page.waitForTimeout(300);
+  assert.equal(await page.getByLabel('Name', { exact: true }).inputValue(), 'Half typed');
+  assert.deepEqual(errors, []);
+});
+
 test('A list asked for before a switch never appears under the new profile', async t => {
   const space = await two(t), { page } = space;
   await openJobs(space);
