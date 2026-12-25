@@ -723,8 +723,26 @@ test('the preview counts and breaks pages exactly like the PDF', async () => {
     seen.add(pages);
   }
   assert.deepEqual([...seen], [1, 2, 3]);
+  // A header that wraps, and projects that lack a description, technologies or bullets.
+  const odd = (n) => ({ ...long(n), basics: { ...fixture.basics, name: 'Avery Quill ' + 'Montgomery-Featherstonehaugh '.repeat(3),
+    profiles: Array.from({ length: 9 }, (_, i) => ({ network: 'Profile network number ' + i, url: 'https://example.com/' + i })) },
+  projects: Array.from({ length: 9 }, (_, i) => ({ ...fixture.projects[0], name: 'Queue ' + i, ...i % 3 === 0 && { description: '' }, ...i % 3 === 1 && { keywords: [] }, ...i % 4 === 0 && { highlights: [] } })) });
+  for (const n of [2, 4, 6, 14]) {
+    await show(odd(n));
+    await print.setContent(render(odd(n)));
+    assert.equal(parseInt(await counted()), pdfPages(await print.pdf({ preferCSSPageSize: true })), `${n} roles with a long header`);
+  }
+  // Lines that fit the printed width and would wrap in a narrower box.
+  const wide = { ...fixture, work: [{ ...fixture.work[0], highlights: Array.from({ length: 35 }, () => 'W'.repeat(52)) }] };
+  await show(wide);
+  await print.setContent(render(wide));
+  assert.equal(pdfPages(await print.pdf({ preferCSSPageSize: true })), 1);
+  assert.match(await counted(), /^1 page$/);
+  // The editor shows the count for a long master, and asks for no cuts.
+  await show(long(14));
+  assert.equal(await page.getByText(/prints on \d/).count(), 0);
   // Around each page boundary, with the same print settings as the download.
-  for (const n of [9, 10, 11, 12, 20, 21, 22, 23]) {
+  for (const n of [7, 8, 9, 10, 21, 22, 23, 24]) {
     await show(long(n));
     await print.setContent(render(long(n)));
     const pages = pdfPages(await print.pdf({ preferCSSPageSize: true }));

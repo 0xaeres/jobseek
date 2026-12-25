@@ -8,6 +8,7 @@ import { openDocument, useDocument } from './document'
 import { splitEmail, words } from './edits'
 import { applicationStep } from './next'
 import { Outreach } from './outreach'
+import { TooLong, useTooLong } from './pages'
 import { Ask, Download, ExternalLink, Loading, Page, Problem, SaveFailed, Tabs } from './parts'
 import { blocks } from './posting'
 import { Blocks } from './reader'
@@ -67,7 +68,7 @@ export function Application({ slug, tab }) {
     {state === 'failed' && <div className="mt-3"><SaveFailed doc={doc} error={error}/></div>}
     {problem && <div className="mt-3"><Problem retry={doc.load}>{problem}</Problem></div>}
     <div className="mt-7">
-      {tab === 'review' ? <Review slug={slug}/> : shown === 'resume' ? <Resume slug={slug} meta={meta} doc={doc} version={version}/>
+      {tab === 'review' ? <Review slug={slug}/> : shown === 'resume' ? <Resume slug={slug} meta={meta} doc={doc} resume={resume} version={version}/>
         : shown === 'letter' ? <Letter slug={slug} meta={meta} doc={doc} version={version} noContact={noContact}/>
         : shown === 'outreach' ? <Outreach app={app} doc={doc} resume={resume} noContact={noContact} update={update}/>
         : <Overview app={app} doc={doc} resume={resume} noContact={noContact} update={update}/>}
@@ -124,7 +125,9 @@ function Overview({ app, doc, resume, noContact, update }) {
   const letter = app.letter?.trim(), [subject, body] = written(app)
   const email = subject && body
   const gaps = app.requirements?.filter(r => r.gap || !r.quote).length ?? 0
+  const tooLong = useTooLong(resume)
   const list = [
+    ...tooLong ? [['check', tooLong, 'resume']] : [],
     letter ? [short(letter) ? 'short' : 'ready', `Cover letter written, ${count(words(letter), 'word')}`, 'letter'] : ['open', 'No cover letter yet', 'letter'],
     ...inLetter + inEmail ? [['check', `${count(inLetter + inEmail, 'claim')} to check: ${and([inLetter && `${inLetter} in the letter`, inEmail && `${inEmail} in the email`].filter(Boolean))}`, inLetter ? 'letter' : 'outreach']] : [],
     ...noContact ? [['ready', 'No email needed. This posting asks applicants not to make direct contact', 'outreach']] : [
@@ -160,7 +163,7 @@ function Overview({ app, doc, resume, noContact, update }) {
 // A new frame for each version, because changing an address in place would add a step to the Back button.
 const Paper = ({ src, title, version }) => <div className="self-start overflow-hidden rounded-lg bg-(--sheet) shadow-float lg:col-span-5"><iframe key={version} src={src} title={title} className="block aspect-[210/297] w-full"/></div>
 
-function Resume({ slug, meta, doc, version }) {
+function Resume({ slug, meta, doc, resume, version }) {
   const edits = meta.edits ?? []
   const group = (title, list, empty) => <Card as="section" aria-label={title} className="mt-6"><CardHeader><CardTitle className="flex items-center gap-2">{title} <Badge variant="secondary">{list.length}</Badge></CardTitle>{!list.length && <CardDescription>{empty}</CardDescription>}</CardHeader>
     <CardContent className={list.length ? 'py-2' : 'pt-0'}>{list.length > 0 && <ul className="divide-y">{list.map(({ field, label, before, after, reason }) => <li key={field} className="py-4">
@@ -172,6 +175,7 @@ function Resume({ slug, meta, doc, version }) {
         <a href={`#/applications/${slug}/review`} className={cn(buttonVariants({ variant: 'outline' }))}><Sparkles/>Ask the builder</a>
         <Download href={`/api/variants/${slug}/export.pdf`} before={doc}>Download PDF</Download>
       </div>
+      <div className="mt-3 empty:hidden"><TooLong resume={resume}/></div>
       {group('Edits you kept', edits.filter(e => e.decision === 'accepted'), 'This copy matches the resume it was made from, apart from changes you typed yourself.')}
       {edits.some(e => e.decision !== 'accepted') && group('Edits you left out', edits.filter(e => e.decision !== 'accepted'))}
     </div>

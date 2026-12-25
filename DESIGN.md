@@ -232,6 +232,7 @@ Inside it, `cols` is a 12-column grid. A child fills the row until it gets a `co
 - **Applications:** grouped by status, due follow-ups first. One application has a tab for Overview, Resume, Cover letter and Outreach, and each tab shows where its document stands.
 - **Reviews:** one step at a time. The bar with Next and Save stays in view, and nothing is written before Save.
 - **Resume:** the editor beside the printed pages, each scrolling alone. Below 900px they take turns.
+- **Printed page:** A4 with margins of 10mm top and bottom and 12mm at the sides. Contact details and links share a line, as do a project's description and technologies. Where an application offers its resume PDF, one amber line says when it runs past one page. It never blocks the download.
 
 ### Named Rules
 **The Shared Edge Rule.** Every view starts its title at the same left edge, 24px inside the view, in the same 22px size and a header at least 68px high. Use the shared page frame for a new view. Today hides its title because the next step takes its place. An opened application puts a back link above a 30px name at the same edge.

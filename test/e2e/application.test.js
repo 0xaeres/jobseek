@@ -678,3 +678,35 @@ test('At 375px every application page fits and its text field does not overflow'
   const box = await letterBox(page).boundingBox(), mark = await page.locator('.mirror mark').first().boundingBox();
   assert.ok(mark.y > box.y && mark.y + mark.height < box.y + box.height);
 });
+
+test('A resume over one page says so wherever its PDF is offered, and still downloads', async t => {
+  const space = await open(t), { page, base, errors } = space;
+  const long = { ...resume, work: Array.from({ length: 14 }, () => resume.work[0]) };
+  const { slug } = await application(space, '', { resume: long, letter: 'Dear team,' });
+  // The editor counts the same pages, so its number is the one to say.
+  await page.goto(`${base}/#/resume/${slug}`);
+  const counted = await page.getByRole('region', { name: 'Preview' }).getByText(/past the first page/).innerText();
+  const warning = 'The resume prints on 2 pages' + counted.slice(counted.indexOf('.'));
+  assert.match(warning, /^The resume prints on 2 pages\. About \d+ lines? runs? past the first page\.$/);
+  const at = async tab => { await page.goto(`${base}/#/applications/${slug}${tab}`); await page.getByRole('heading', { level: 1 }).waitFor(); };
+  const downloads = async name => {
+    const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('main').getByRole('link', { name }).click()]);
+    assert.equal(readFileSync(await file.path()).toString('latin1').match(/\/Type \/Page\b(?!s)/g).length, 2);
+  };
+  await at('');
+  await page.getByRole('region', { name: 'Checklist' }).getByRole('link', { name: warning }).waitFor();
+  await at('/resume');
+  await page.getByRole('main').getByText(warning, { exact: true }).waitFor();
+  await downloads('Download PDF');
+  await at('/outreach');
+  await expand(page, /^\d?\s*Send/);
+  await page.getByRole('region', { name: 'Send' }).getByText(warning, { exact: true }).waitFor();
+  await downloads('Download resume PDF');
+  // One page: nothing is said.
+  const short = await application(space, 'resume');
+  await page.getByRole('link', { name: 'Download PDF' }).waitFor();
+  await page.waitForTimeout(500);
+  assert.equal(await page.getByText(/prints on \d/).count(), 0, short.slug);
+  assert.equal(await page.locator('body > iframe').count(), 0);
+  assert.deepEqual(errors, []);
+});

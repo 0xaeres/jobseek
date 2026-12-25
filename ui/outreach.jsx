@@ -9,6 +9,7 @@ import { Textarea } from './components/textarea'
 import { openGmailSettings } from './connection'
 import { splitEmail } from './edits'
 import { openInGmail } from './gmail'
+import { TooLong } from './pages'
 import { Download, ExternalLink, Offline, Problem, TaskStatus } from './parts'
 import { api, forget, gmail, providers, run, useProvider, useResource, useTask } from './state'
 import { day, followUp, httpsUrl, inDays } from './text'
@@ -140,7 +141,7 @@ function Steps({ app, doc, resume, update }) {
         <div className="flex items-center gap-2"><Button variant="outline" size="sm" onClick={copy}><Copy/>Copy email</Button><span role="status" className="text-sm text-muted-foreground">{copied}</span></div>
       </Step>
 
-      <Send step={step(3)} fix={i => move(i, open)} app={app} doc={doc} account={account} update={update} subject={subject} body={body}/>
+      <Send step={step(3)} fix={i => move(i, open)} app={app} doc={doc} resume={resume} account={account} update={update} subject={subject} body={body}/>
     </div>
     <aside aria-label="Email preview" className="lg:col-span-5 lg:sticky lg:top-6 lg:self-start">
       <h2 className="mb-3 text-lg font-semibold">As they will see it</h2>
@@ -161,7 +162,7 @@ function Email({ from, to, subject, text, file }) {
 }
 
 const unconfirmed = 'Delivery unconfirmed. Check Gmail Sent before trying again.'
-function Send({ step, fix, app, doc, account, update, subject, body }) {
+function Send({ step, fix, app, doc, resume, account, update, subject, body }) {
   const { slug, lastSent, followUpAt, recipient = '' } = app
   const [state, setState] = useState({})
   const [message, setMessage] = useState(null)
@@ -204,6 +205,7 @@ function Send({ step, fix, app, doc, account, update, subject, body }) {
     {flagged > 0 && <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg bg-caution-wash px-3 py-2 text-caution"><p className="flex gap-2"><CircleAlert size={16} className="mt-0.5 shrink-0"/>Rewrite or confirm the flagged claims in the email first.</p>
       <Button variant="outline" size="sm" onClick={() => fix(2)}>Check email</Button></div>}
     {lastSent && followUp(followUpAt)?.due && <p className="text-caution">The email below is the one you already sent. Rewrite it as a follow-up first.</p>}
+    <TooLong resume={resume}/>
     <div className="flex flex-wrap gap-2">
       <Button disabled={!!state.busy} onClick={compose}>{state.busy === 'compose' ? 'Saving…' : 'Open in Gmail'}</Button>
       <Download href={`/api/variants/${slug}/export.pdf`} before={doc}>Download resume PDF</Download>

@@ -86,6 +86,69 @@ test('export.pdf: long resume paginates and no section heading ends a page', asy
   assert.ok(pdfPages((await pdf()).buf).length >= 2, 'longest resume has 2+ pages');
 });
 
+const exported = async (resume) => { await put(resume); return pdfPages((await pdf()).buf); };
+
+test('export.pdf: blank bullets and keywords are not printed, as in the preview', async () => {
+  const work = [{ name: 'Acme', highlights: ['Kept', ...Array(120).fill('')] }];
+  const pages = await exported({ ...fixture, work, projects: [{ name: 'Tool', keywords: ['', 'Rust', ''] }], skills: [{ name: 'Empty', keywords: [''] }] });
+  assert.equal(pages.length, 1);
+  assert.ok(pages[0].includes('Rust') && pages[0].includes('Empty'), pages[0].join('\n'));
+});
+
+test('export.pdf: contact and links share a line, as do a project description and its technologies', async () => {
+  const bare = (name, more) => ({ name, highlights: ['Bullet of ' + name], ...more });
+  const [page] = await exported({ ...fixture, projects: [...fixture.projects,
+    bare('Nodesc', { keywords: ['Rust', 'Kafka'] }), bare('Notech', { description: 'Only words.' }), bare('Neither')] });
+  assert.ok(page.includes('avery@example.com | 555-0100 | Springfield, IL, US | https://avery.example.com | GitHub'), page.join('\n'));
+  assert.ok(page.includes('A small job queue. | Node.js | SQLite'), page.join('\n'));
+  for (const line of ['Rust | Kafka', 'Only words.']) assert.ok(page.includes(line), line + '\n' + page.join('\n'));
+  assert.equal(page[page.indexOf('Neither') + 1].replace('• ', '').trim(), 'Bullet of Neither');
+  const [only] = await exported({ basics: { name: 'Solo', profiles: [{ network: 'GitHub', url: 'https://github.com/solo' }] } });
+  assert.ok(only.includes('GitHub'), only.join('\n'));
+});
+
+test('export.pdf: a project description never ends a page without its bullets', async () => {
+  const projects = Array.from({ length: 30 }, (_, i) => ({ ...fixture.projects[0], name: 'Queue ' + i }));
+  for (let lines = 0; lines < 5; lines++) {
+    const pages = await exported({ ...fixture, work: [{ ...fixture.work[0], highlights: Array(lines).fill('Filler') }], projects });
+    assert.ok(pages.length > 1);
+    for (const page of pages.slice(0, -1)) assert.doesNotMatch(page.at(-1), /A small job queue|Queue \d+$/, `${lines} lines`);
+  }
+});
+
+test('a long name and many links wrap without overlap', async () => {
+  const { render } = await import('../lib/render.js');
+  const { chromium } = await import('playwright');
+  const profiles = Array.from({ length: 9 }, (_, i) => ({ network: 'Profile network number ' + i, url: 'https://example.com/' + i }));
+  const resume = { ...fixture, basics: { ...fixture.basics, name: 'Alexandria Montgomery-Featherstonehaugh '.repeat(3).trim(),
+    url: 'https://example.com/' + 'x'.repeat(160), profiles } };
+  const [first] = await exported(resume);
+  const text = first.join('').replaceAll(' ', '');
+  const order = [resume.basics.email, resume.basics.url, ...profiles.map(p => p.network.replaceAll(' ', ''))].map(v => text.indexOf(v));
+  assert.deepEqual(order, [...order].sort((a, b) => a - b));
+  assert.ok(order[0] > 0, String(order));
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ viewport: { width: 704, height: 800 } });
+    await page.emulateMedia({ media: 'print' });
+    await page.setContent(render(resume));
+    const { outside, overlaps } = await page.evaluate(() => {
+      const rects = [...document.querySelectorAll('.header h1, .header-title, .contact-row > *')].flatMap(e => [...e.getClientRects()]);
+      const cross = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 3;
+      return { outside: rects.filter(r => r.left < 0 || r.right > 705).length,
+        overlaps: rects.filter((a, i) => rects.slice(i + 1).some(b => cross(a, b))).length };
+    });
+    assert.deepEqual({ outside, overlaps }, { outside: 0, overlaps: 0 });
+  } finally { await browser.close(); }
+});
+
+test('letter.pdf: a full-length letter still prints on one page', async () => {
+  const { renderLetter } = await import('../lib/render.js');
+  const { toPdf } = await import('../lib/pdf.js');
+  const letter = ['Dear hiring team,', ...Array.from({ length: 4 }, () => 'I build reliable services and like small teams. '.repeat(7)), 'Sincerely,\nAvery'].join('\n\n');
+  assert.equal(pdfPages(await toPdf(renderLetter(fixture, letter))).length, 1);
+});
+
 test('export.pdf: empty resume gives a valid PDF', async () => {
   assert.equal((await put({})).status, 200);
   const { r, buf } = await pdf();
@@ -93,6 +156,7 @@ test('export.pdf: empty resume gives a valid PDF', async () => {
   assert.equal(r.headers.get('content-disposition'), 'attachment; filename="resume.pdf"');
   assert.equal(buf.subarray(0, 5).toString(), '%PDF-');
   assert.match(buf.subarray(-16).toString('latin1'), /%%EOF\s*$/);
+  assert.equal(pdfPages(buf).length, 1);
 });
 
 const descendants = () => {
