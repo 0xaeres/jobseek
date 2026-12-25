@@ -14,7 +14,7 @@ import { blocks } from './posting'
 import { Blocks } from './reader'
 import { Builder, Diff, Requirements } from './reviewing'
 import { end } from './review'
-import { applications, navigate, ownerOf, preferences, useResource } from './state'
+import { applications, navigate, ownerOf, preferences, useResource, useStore } from './state'
 import { and, count, httpsUrl, inDays } from './text'
 import { cn } from './utils'
 import { Writing } from './writing'
@@ -68,7 +68,7 @@ export function Application({ slug, tab }) {
     {state === 'failed' && <div className="mt-3"><SaveFailed doc={doc} error={error}/></div>}
     {problem && <div className="mt-3"><Problem retry={doc.load}>{problem}</Problem></div>}
     <div className="mt-7">
-      {tab === 'review' ? <Review slug={slug}/> : shown === 'resume' ? <Resume slug={slug} meta={meta} doc={doc} resume={resume} version={version}/>
+      {tab === 'review' ? <Review slug={slug} meta={meta}/> : shown === 'resume' ? <Resume slug={slug} meta={meta} doc={doc} resume={resume} version={version}/>
         : shown === 'letter' ? <Letter slug={slug} meta={meta} doc={doc} version={version} noContact={noContact}/>
         : shown === 'outreach' ? <Outreach app={app} doc={doc} resume={resume} noContact={noContact} update={update}/>
         : <Overview app={app} doc={doc} resume={resume} noContact={noContact} update={update}/>}
@@ -79,9 +79,11 @@ export function Application({ slug, tab }) {
   </main>
 }
 
-function Review({ slug }) {
+function Review({ slug, meta }) {
+  // The note goes only with a letter or email to revise.
+  const about = useStore(preferences).data?.aboutMe && (meta.letter?.trim() || meta.outreach?.trim())
   return <><div className="mb-4 flex flex-wrap items-center gap-3"><h2 className="text-lg font-semibold">Ask the builder</h2><a className="link text-sm" href={`#/applications/${slug}/resume`}>Back to resume</a></div>
-    <Builder id={'copy:' + slug} what="this resume copy, its posting, letter, email and saved company research"/></>
+    <Builder id={'copy:' + slug} what={'this resume copy, its posting, letter, email' + (about ? ', saved company research and your About me note' : ' and saved company research')}/></>
 }
 
 const flagged = (app, name) => (app.claims ?? []).filter(claim => claim.document === name && claim.warning).length

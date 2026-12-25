@@ -10,7 +10,7 @@ import { runDiscovery, leads } from './lib/discover.js';
 import { renderLetter } from './lib/render.js';
 import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
-import { read, write, validate, importResume, HttpError } from './lib/store.js';
+import { aboutMe, read, write, validate, importResume, HttpError } from './lib/store.js';
 import { render } from './lib/render.js';
 import { importText } from './lib/import.js';
 import { toPdf } from './lib/pdf.js';
@@ -88,7 +88,7 @@ const server = createServer(async (req, res) => {
         return json(res, 200, gmailCompose(meta));
       }
       if (pathname === '/api/gmail/preview') return json(res, 200, await mail.preview(input.slug));
-      if (pathname === '/api/gmail/draft') return json(res, 200, await writeOutreach(variants.get(input.slug), input.provider));
+      if (pathname === '/api/gmail/draft') return json(res, 200, await writeOutreach(variants.get(input.slug), input.provider, aboutMe()));
     }
     if (req.method === 'GET' && Object.hasOwn(READERS, pathname))
       return send(res, 200, 'text/javascript', readFileSync(new URL('./node_modules/' + READERS[pathname], import.meta.url)));
@@ -100,7 +100,8 @@ const server = createServer(async (req, res) => {
       // Without its text the builder would draft from the web page of a role whose posting could not be read.
       if (input?.application && !String(input.jobText ?? '').trim() && listings().some(job => job.summaryOnly && job.url === input.jobUrl))
         throw new HttpError(422, 'Paste the job description. Jobseek could not read this posting.');
-      return json(res, 200, await build(input));
+      // The note comes from disk, whatever the request says.
+      return json(res, 200, await build({ ...input, aboutMe: aboutMe() }));
     }
     if (pathname === '/api/preferences' && req.method === 'GET') return settings(res, preferences(profile));
     if (pathname === '/api/preferences' && req.method === 'PUT') return settings(res, savePreferences(await body(req), profile));

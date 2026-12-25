@@ -264,7 +264,7 @@ export function NewApplication({ jobId }) {
       <div className="flex flex-wrap items-center gap-3"><Button type="submit" size="lg" disabled={task.running}>Draft with {providers[provider]}</Button><a className="link text-sm" href="#/settings">Change assistant</a></div>
       <Offline>The assistant needs a connection.</Offline>
       <TaskStatus task={task} doing="Drafting your application" start={provider => ask('new', provider)}/>
-      <p className="border-t pt-4 text-sm text-muted-foreground wrap-anywhere">{providers[provider]} receives the posting, this focus and your {slug ? quoted(name) : 'master'} resume, including your name, work, projects, skills and education. It does not receive your email, phone or links in your contact details.</p>
+      <p className="border-t pt-4 text-sm text-muted-foreground wrap-anywhere">{providers[provider]} receives the posting, this focus{prefs?.aboutMe && ', your About me note'} and your {slug ? quoted(name) : 'master'} resume, including your name, work, projects, skills and education. It does not receive your email, phone or links in your contact details.</p>
     </form></CardContent></Card>
   </Page>
 }

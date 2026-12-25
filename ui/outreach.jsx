@@ -11,7 +11,7 @@ import { splitEmail } from './edits'
 import { openInGmail } from './gmail'
 import { TooLong } from './pages'
 import { Download, ExternalLink, Offline, Problem, TaskStatus } from './parts'
-import { api, createStore, forget, gmail, providers, run, useProvider, useResource, useStore, useTask } from './state'
+import { api, createStore, forget, gmail, preferences, providers, run, useProvider, useResource, useStore, useTask } from './state'
 import { day, followUp, httpsUrl, inDays } from './text'
 import { cn } from './utils'
 import { EmailEditor, Unchecked } from './writing'
@@ -53,6 +53,7 @@ function Steps({ app, doc, resume, update }) {
   const { slug, claims = [], findings, chosenFinding = null, recipient = '', founder = '', angle = '', outreach = '' } = app
   const provider = useProvider()
   const { data: account } = useResource(gmail)
+  const about = useStore(preferences).data?.aboutMe
   const finding = useTask('research:' + slug), writing = useTask('email:' + slug)
   const people = findings?.people ?? [], facts = findings?.facts ?? []
   const { subject, body } = splitEmail(outreach)
@@ -135,7 +136,7 @@ function Steps({ app, doc, resume, update }) {
       <Step {...step(2)} title="The email" summary={subject || 'Not written yet'}>
         <div className="grid justify-items-start gap-2">
           <Button variant="outline" disabled={writing.running} onClick={() => draft(provider)}><Sparkles/>Draft email with {providers[provider]}</Button>
-          <p className="max-w-[68ch] text-sm text-muted-foreground">It receives the posting, your name, title and location, work and projects from this copy, the first name, and the fact or note. It does not receive the address. It then checks the draft against this copy’s resume without contact details and your follow-up answers.</p>
+          <p className="max-w-[68ch] text-sm text-muted-foreground">It receives the posting, your name, title and location, work and projects from this copy, the first name, {about ? 'the fact or note, and your About me note' : 'and the fact or note'}. It does not receive the address. It then checks the draft against this copy’s resume without contact details{about ? ', your follow-up answers and your About me note' : ' and your follow-up answers'}.</p>
           <TaskStatus task={writing} doing="Drafting the email" start={draft}/>
         </div>
         {offered && <div role="status" className="rounded-lg bg-raised p-4">
