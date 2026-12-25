@@ -69,24 +69,21 @@ export async function evaluate({writers,judge,dir,postings,resume,version = ''})
       atomicWrite(file,result);
       return result;
     }
-    const drafts = [], votes = [];
-    for (const [index,build] of writers.entries()) {
-      drafts.push(await saved(index,()=>build({provider,resume,jobText,application:true})));
-    }
+    const votes = [];
+    const drafts = await Promise.all(writers.map((build,index)=>saved(index,()=>build({provider,resume,jobText,application:true}))));
     writeFileSync(join(dir,`posting-${i+1}.md`),pair(posting,drafts));
     const [{letter,outreach},next] = drafts;
     const a = {letter,email:outreach}, b = {letter:next.letter,email:next.outreach};
-    for (const model of providers) {
-      for (const swapped of [false,true]) {
-        const data = {resume:evidence,posting,A:swapped ? b : a,B:swapped ? a : b};
-        const vote = await saved(model+'-'+swapped,()=>judge(model,rubric+'\n'+JSON.stringify(data),schema));
-        votes.push({...vote,swapped});
-      }
+    // Both judges at once, one order after the other, so at most twelve calls run together.
+    for (const swapped of [false,true]) {
+      const data = {resume:evidence,posting,A:swapped ? b : a,B:swapped ? a : b};
+      votes.push(...await Promise.all(providers.map(async model =>
+        ({...await saved(model+'-'+swapped,()=>judge(model,rubric+'\n'+JSON.stringify(data),schema)),swapped}))));
     }
     const [oldUnsupported,unsupported] = drafts.map(d=>newFigures(d,evidence,jobText));
     results[i] = {votes,oldUnsupported,unsupported};
   }
-  // Each worker owns one posting at a time and awaits every provider call.
+  // Each worker owns one posting at a time.
   const queue = postings.entries();
   async function worker() {
     for (const [index,posting] of queue) await compare(posting,index);

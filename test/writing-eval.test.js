@@ -24,7 +24,7 @@ import { join } from 'node:path';
 
 const postings = Array.from({length:6},(_,i)=>({company:'Company '+i,title:'Engineer',jobText:'Posting '+i+' '.repeat(1)+'builds a search service for teams that need answers from their own documents quickly.'}));
 
-test('Evaluation resumes 36 calls, hides version labels and runs six postings at once', async () => {
+test('Evaluation resumes 36 calls, hides version labels and runs twelve at once', async () => {
   const {evaluate} = await import('../eval/writing.mjs');
   const dir = mkdtempSync(join(tmpdir(),'writing-'));
   let calls = 0, active = 0, peak = 0;
@@ -57,7 +57,7 @@ test('Evaluation resumes 36 calls, hides version labels and runs six postings at
   assert.equal((await run()).letters,6);
   assert.equal(calls,36);
   assert.deepEqual(counts,{claude:12,codex:12});
-  assert.equal(peak,6);
+  assert.equal(peak,12);
   // The writer sees the company and role with the posting, as the app sends them.
   assert.ok(sent.includes('Company 0\nEngineer\n'+postings[0].jobText));
   const pair = readFileSync(join(dir,'posting-1.md'),'utf8');
