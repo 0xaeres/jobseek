@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { CircleAlert } from 'lucide-react'
+import { Check, CircleAlert } from 'lucide-react'
 import { render } from '../lib/render.js'
 import { filled } from './resume'
 import { count } from './text'
@@ -48,9 +48,9 @@ function measured(document) {
 
 const past = over => `About ${count(over, 'line')} run${over === 1 ? 's' : ''} past the first page.`
 
-// What to say when a resume does not fit one page, or '' when it does. It is laid out in a frame nobody sees.
-export function useTooLong(resume) {
-  const [text, setText] = useState('')
+// The printed length of a resume, laid out in a frame nobody sees. Null until measured.
+function useLength(resume) {
+  const [length, setLength] = useState(null)
   useEffect(() => {
     const frame = document.createElement('iframe')
     frame.setAttribute('sandbox', 'allow-same-origin')
@@ -58,14 +58,30 @@ export function useTooLong(resume) {
     frame.srcdoc = blank
     frame.onload = () => {
       fill(frame.contentDocument, resume)
-      const { pages, over } = measured(frame.contentDocument) ?? {}
+      const next = measured(frame.contentDocument)
       frame.remove()
-      setText(pages > 1 ? `The resume prints on ${count(pages, 'page')}. ${past(over)}` : '')
+      setLength(next)
     }
     document.body.append(frame)
     return () => frame.remove()
   }, [resume])
-  return text
+  return length
+}
+
+const tooLong = ({ pages, over }) => `the resume prints on ${count(pages, 'page')}. ${past(over)}`
+
+// What to say when a resume does not fit one page, or '' when it does.
+export function useTooLong(resume) {
+  const length = useLength(resume)
+  return length?.pages > 1 ? tooLong(length).replace('t', 'T') : ''
+}
+
+// The length with the changes kept so far, said again after each choice.
+export function Length({ resume }) {
+  const length = useLength(resume), over = length?.pages > 1
+  const Icon = over ? CircleAlert : Check
+  return <p role="status" className={'flex gap-2 ' + (over ? 'text-caution' : 'text-good')}>
+    {length && <><Icon size={16} aria-hidden="true" className="mt-0.5 shrink-0"/>With these choices {over ? tooLong(length) : 'the resume fits one page.'}</>}</p>
 }
 
 export function TooLong({ resume }) {

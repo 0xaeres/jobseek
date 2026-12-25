@@ -100,8 +100,11 @@ const server = createServer(async (req, res) => {
       // Without its text the builder would draft from the web page of a role whose posting could not be read.
       if (input?.application && !String(input.jobText ?? '').trim() && listings().some(job => job.summaryOnly && job.url === input.jobUrl))
         throw new HttpError(422, 'Paste the job description. Jobseek could not read this posting.');
+      // Only an application resume has to fit one page: a new application, or a saved copy that no profile uses.
+      const onePage = input?.application === true ||
+        typeof input?.slug === 'string' && !linkedSlugs().includes(input.slug) && !!variants.get(input.slug);
       // The note comes from disk, whatever the request says.
-      return json(res, 200, await build({ ...input, aboutMe: aboutMe() }));
+      return json(res, 200, await build({ ...input, onePage, aboutMe: aboutMe() }));
     }
     if (pathname === '/api/preferences' && req.method === 'GET') return settings(res, preferences(profile));
     if (pathname === '/api/preferences' && req.method === 'PUT') return settings(res, savePreferences(await body(req), profile));

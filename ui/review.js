@@ -119,7 +119,7 @@ async function revise(key, id, provider) {
   const answers = [...sent.proposal || !saved ? sent.answers : saved.answers]
   if (sent.proposal?.question && sent.answer.trim()) answers.push({ question: sent.proposal.question, answer: sent.answer.trim() })
   const data = await api('/api/build', { provider, resume: base, application: key === 'new', instruction: sent.instruction.trim(), answers,
-    jobUrl: key === 'new' ? sent.url.trim() : '', jobText, facts,
+    jobUrl: key === 'new' ? sent.url.trim() : '', jobText, facts, slug: slug || undefined,
     letter: sent.letter || saved?.letter || '', outreach: sent.outreach || saved?.outreach || '' })
   // The resume of a profile has no letter or email.
   if (sent.own) data.letter = data.outreach = ''
@@ -138,8 +138,10 @@ async function revise(key, id, provider) {
     else if (data[name] !== saved?.[name]) unchecked[name] = true
   }
   const keep = data.edits.map(edit => {
-    const before = now.proposal?.edits.findIndex(old => old.field === edit.field && JSON.stringify(old.after) === JSON.stringify(edit.after)) ?? -1
-    return before < 0 ? !edit.warning : now.keep[before]
+    // Every cut of a field has the same new text, so it also has to remove the same words. A cut waits to be chosen.
+    const before = now.proposal?.edits.findIndex(old => old.field === edit.field && JSON.stringify(old.after) === JSON.stringify(edit.after) &&
+      (!edit.cut || old.before === edit.before)) ?? -1
+    return before < 0 ? !edit.warning && !edit.cut : now.keep[before]
   })
   put(key, { started: true, base, saved, proposal: data, keep, held, unsupported, unchecked, answers: data.answers, claims: data.claims, ...fresh,
     ...now.answer === sent.answer && { answer: '' },

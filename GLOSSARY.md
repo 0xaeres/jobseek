@@ -6,6 +6,7 @@
 - **About me**: the candidate's own note on what they enjoy, what they want to explore and how they talk. Shared by all search profiles. Avoid: bio, persona.
 - **Master resume**: the one complete resume.
 - **Application resume**: the resume copy saved with one application. It should fit one page.
+- **Cut**: a proposed removal of one bullet so that an application resume fits one page. Nothing is removed until the owner chooses it.
 - **Profile resume**: a copy of the master resume linked to one search profile.
 - **Focused role**: its title, or the duties in its posting, name one of the profile's role kinds or preferred title terms.
 - **General role**: an engineering title where neither does.

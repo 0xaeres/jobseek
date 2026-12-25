@@ -1,5 +1,5 @@
 import { CircleAlert, FileDown, LoaderCircle, WifiOff, X } from 'lucide-react'
-import { useState, useSyncExternalStore } from 'react'
+import { useId, useState, useSyncExternalStore } from 'react'
 import { Badge } from './components/badge'
 import { Button, buttonVariants } from './components/button'
 import { Dialog } from './components/dialog'
@@ -83,9 +83,11 @@ export function Empty({ icon: Icon, title, children, action }) {
 }
 
 export function Choice({ label, options, value, onChange }) {
+  // Two entries can share a label, and radio buttons with one name are one group.
+  const name = useId()
   return <fieldset><legend className="sr-only">{label}</legend><div className="flex flex-wrap gap-2">{Object.entries(options).map(([key, text]) =>
     <label key={key} className={chip}>
-      <input type="radio" name={label} checked={value === key} onChange={() => onChange(key)}/>{text}</label>)}</div></fieldset>
+      <input type="radio" name={name} checked={value === key} onChange={() => onChange(key)}/>{text}</label>)}</div></fieldset>
 }
 export const chip = 'flex h-9 items-center gap-2 rounded-lg border border-input bg-well px-3 text-sm transition-colors hover:bg-raised has-checked:border-primary has-checked:lit has-checked:font-medium'
 

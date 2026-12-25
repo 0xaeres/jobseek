@@ -6,7 +6,7 @@ import { joinEmail, splitEmail, words } from './edits'
 import { count } from './text'
 
 // The server's wording is part of a saved confirmation, so it is explained here and not changed there.
-const meanings = [[/Not in your resume/, 'Your resume does not show that this happened'], [/Rejected edit/, 'It relies on a resume edit you left out'], [/Missing evidence/, 'No line of your resume or answers supports this'],
+const meanings = [[/Not in your resume/, 'Your resume does not show that this happened'], [/Rejected edit/, 'It relies on a resume edit you left out'], [/Cut bullet/, 'It relies on a bullet you cut'], [/Missing evidence/, 'No line of your resume or answers supports this'],
   [/Link missing from resume/, 'This link is not in your resume or the posting'],
   [/(?:Confirm new figures or units|Check figures, units or order) \((.+?)\)/, 'Your resume does not show this figure in this way: $1'],
   [/Check terminology or ownership \((.+?)\)/, 'Your resume does not say this about your work: $1'],

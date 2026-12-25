@@ -1,11 +1,12 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, Check, CircleAlert, Minus } from 'lucide-react'
 import { Badge } from './components/badge'
 import { Button } from './components/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './components/card'
 import { Input } from './components/input'
 import { Textarea } from './components/textarea'
-import { elsewhere, place, plain, wordDiff } from './edits'
+import { applyEdits, elsewhere, place, plain, wordDiff } from './edits'
+import { Length } from './pages'
 import { Ask, Choice, ExternalLink, Loading, Monogram, Offline, Page, Problem, TaskStatus } from './parts'
 import { ask, basis, begin, check, dropHeld, edit, end, goTo, review, save, started, takeHeld, useReview } from './review'
 import { cn } from './utils'
@@ -32,6 +33,11 @@ export function Requirements({ requirements, resume }) {
 
 export function Diff({ before, after }) {
   const parts = wordDiff(plain(before), plain(after))
+  // Only a cut leaves nothing behind, so it shows as one removed line.
+  if (!plain(after)) return <dl className="grid gap-x-4 wrap-anywhere sm:grid-cols-[4rem_minmax(0,1fr)]">
+    <dt className="text-muted-foreground">Cut</dt>
+    <dd className="max-w-[80ch]"><del className="text-muted-foreground decoration-destructive decoration-2">{plain(before)}</del></dd>
+  </dl>
   return <dl className="grid gap-x-4 gap-y-1.5 wrap-anywhere sm:grid-cols-[4rem_minmax(0,1fr)]">
     <dt className="text-muted-foreground">Before</dt>
     <dd className="max-w-[80ch]">{plain(before) ? parts.map(([kind, text], i) => kind === 'gone' ? <del key={i} className="text-muted-foreground decoration-destructive decoration-2">{text}</del> : kind === 'same' && text) : 'Nothing written yet.'}</dd>
@@ -54,7 +60,9 @@ function Reply({ id, item }) {
   const [state, setState] = useState({})
   const [asking, setAsking] = useState(false)
   const top = useRef(null)
-  const { proposal: { requirements, edits, feedback, question, noContact }, keep, claims = [], base } = item
+  const { proposal: { requirements, edits, feedback, question, noContact, onePage }, keep, claims = [], base } = item
+  // The resume as these choices leave it. Only an application has to fit one page.
+  const printed = useMemo(() => onePage ? applyEdits(base, edits.filter((_, i) => keep[i])) : null, [base, edits, keep, onePage])
   const flagged = claims.filter(claim => claim.warning)
   const met = requirements.filter(r => !r.gap).length
   const advice = feedback.filter(f => !edits.some(e => e.field === f.field))
@@ -107,13 +115,14 @@ function Reply({ id, item }) {
       {revise}
     </>}
 
-    {current === 'edits' && <><Section title="Resume edits" help={edits.length ? 'Struck words go, underlined words are new. Leaving an edit out checks the letter and email again.' : 'No text changes proposed.'}>
-      {edits.length > 0 && <ul className="-my-5 divide-y">{edits.map(({ field, label, before, after, warning, reason, bold }, i) => {
+    {current === 'edits' && <><Section title="Resume edits" help={!edits.length ? 'No text changes proposed.' : edits.some(e => e.cut) ? 'Struck words go, underlined words are new. A cut removes a whole bullet, and only if you choose Cut it. Each choice checks the letter and email again.'
+      : 'Struck words go, underlined words are new. Leaving an edit out checks the letter and email again.'}>
+      {edits.length > 0 && <ul className="-my-5 divide-y">{edits.map(({ field, label, before, after, warning, reason, bold, cut }, i) => {
         const found = feedback.find(f => f.field === field)
         return <li key={field} aria-label={label} className="py-5">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-base font-medium wrap-anywhere">{label}</h3>
-            <Choice label={`Decision for ${label}`} options={{ keep: 'Keep', leave: 'Leave out' }} value={keep[i] ? 'keep' : 'leave'}
+            <Choice label={`Decision for ${label}`} options={cut ? { keep: 'Cut it', leave: 'Leave it in' } : { keep: 'Keep', leave: 'Leave out' }} value={keep[i] ? 'keep' : 'leave'}
               onChange={choice => edit(id, { keep: keep.map((value, n) => n === i ? choice === 'keep' : value) })}/>
           </div>
           <Diff before={before} after={after}/>
@@ -157,6 +166,7 @@ function Reply({ id, item }) {
 
     <div className="sticky bottom-0 z-10 glass-float rounded-t-xl border-b-0 px-5 py-4 mt-8">
       {state.error && <div className="mb-3"><Problem>{state.error}</Problem></div>}
+      {current === 'edits' && printed && <div className="mb-3"><Length resume={printed}/></div>}
       {question && item.answer.trim() && !task.running && <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-caution"><p>Your answer is not in the draft yet.</p><Button variant="outline" size="sm" onClick={() => ask(id, provider)}>Use my answer</Button></div>}
       <div className="flex flex-wrap items-center gap-2">
         {!last && <Button onClick={() => go(at + 1)}>Next: {steps[at + 1][1].toLowerCase()}<ArrowRight/></Button>}
